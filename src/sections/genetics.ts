@@ -2,7 +2,7 @@
 import { GENOME_SIZE, NET_LAYERS } from '../sim/types';
 import { createRng } from '../sim/rng';
 import { randomGenome } from '../sim/nn';
-import { crossover, mutate } from '../sim/ga';
+import { crossover, mutate, tournament, TOURNAMENT_K } from '../sim/ga';
 import { createSurface, getTokens, onTheme, runWhileVisible, el, reducedMotion, type Tokens } from './canvas';
 
 const POP = 6;
@@ -27,8 +27,8 @@ const COLS: number[][] = [];
 
 const PHASES = ['Rank', 'Select', 'Crossover', 'Mutate'] as const;
 const CAPTIONS = [
-  'Six genomes, ranked by fitness. Each parent is the fitter of two genomes drawn at random.',
-  'Two parents are drawn. The fittest win more often, but not always, which keeps variety alive.',
+  'Six genomes, ranked by fitness. Each parent is the fittest of four genomes drawn at random.',
+  'Two parents are chosen by four-way tournaments. The fittest win most often, while runners-up still get a chance.',
   'The child takes each neuron whole from one parent or the other.',
   'A few genes are nudged at random. Most mutations hurt; a few help.',
 ];
@@ -69,14 +69,8 @@ export function mountGenetics(fig: HTMLElement): void {
     });
   };
   const pick = () => {
-    // Tournament of two, done here by hand so the reader sees which pair was compared.
-    const t2 = () => {
-      const a = (rng() * POP) | 0;
-      const b = (rng() * POP) | 0;
-      return fit[a] > fit[b] ? a : b;
-    };
-    pa = t2();
-    do pb = t2(); while (pb === pa);
+    pa = tournament(fit, POP, TOURNAMENT_K, rng);
+    do pb = tournament(fit, POP, TOURNAMENT_K, rng); while (pb === pa);
     if (fit[pb] > fit[pa]) [pa, pb] = [pb, pa];
     crossover(pop, pa * GENOME_SIZE, pop, pb * GENOME_SIZE, child, 0, rng);
     for (let k = 0; k < COLS.length; k++) fromA[k] = child[COLS[k][0]] === pop[pa * GENOME_SIZE + COLS[k][0]] ? 1 : 0;
@@ -188,21 +182,24 @@ export function mountGenetics(fig: HTMLElement): void {
     ctx.fillStyle = tk.hairline;
     ctx.fillRect(0, y0 - 6, w, 1);
     if (phase === 0) {
-      // Odds of winning a two-way tournament at each rank: (2(N - r) - 1) / N^2.
+      // Exact odds of winning a k-way tournament with replacement at rank i (0 = fittest):
+      // ((N - i) / N)^k - ((N - i - 1) / N)^k.
       const bw0 = Math.min(w - 40, 420);
       const x0 = (w - bw0) / 2;
       const rowH = Math.min(26, (h - y0 - 40) / POP);
       const yt = y0 + (h - y0 - rowH * POP - 18) / 2 + 18;
-      label('CHANCE OF WINNING A DRAW', x0, yt - 8, tk.ink3);
+      const pMax = 1 - ((POP - 1) / POP) ** TOURNAMENT_K;
+      label(`CHANCE OF WINNING A ${TOURNAMENT_K}-WAY DRAW`, x0, yt - 8, tk.ink3);
       for (let i = 0; i < POP; i++) {
-        const p = (2 * (POP - i) - 1) / (POP * POP);
+        const p = ((POP - i) / POP) ** TOURNAMENT_K - ((POP - i - 1) / POP) ** TOURNAMENT_K;
         const y = yt + i * rowH;
         label(`#${i + 1}`, x0, y + rowH * 0.62, i === 0 ? tk.accent : tk.ink3);
         ctx.fillStyle = i === 0 ? tk.accent : tk.ink;
         ctx.globalAlpha = i === 0 ? 1 : 0.7;
-        ctx.fillRect(x0 + 32, y + rowH * 0.25, (bw0 - 80) * p * (36 / 11), rowH * 0.5);
+        ctx.fillRect(x0 + 32, y + rowH * 0.25, Math.max(1, (bw0 - 80) * (p / pMax)), rowH * 0.5);
         ctx.globalAlpha = 1;
-        label(`${Math.round(p * 100)}%`, x0 + bw0, y + rowH * 0.62, tk.ink2, 'right');
+        const pct = p * 100 < 0.5 ? '<1%' : `${Math.round(p * 100)}%`;
+        label(pct, x0 + bw0, y + rowH * 0.62, tk.ink2, 'right');
       }
       return;
     }

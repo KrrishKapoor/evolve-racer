@@ -5,7 +5,7 @@ import {
 import { createRng } from './rng';
 import { forward, randomGenome } from './nn';
 import {
-  crossover, immigrantCount, mutate, MUTATION_RATE, offspringSigma, tournament,
+  crossover, immigrantCount, mutate, MUTATION_RATE, offspringSigma, tournament, TOURNAMENT_K,
 } from './ga';
 import { createRaycaster } from './rays';
 
@@ -36,7 +36,6 @@ const FADE_TIME = 0.5;
 const LINE_EVERY = 4; // steps between best-line samples
 
 const ELITE_FRACTION = 0.02;
-const TOURNAMENT_K = 4;
 
 type Rng = () => number;
 

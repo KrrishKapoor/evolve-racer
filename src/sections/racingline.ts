@@ -76,6 +76,7 @@ export function mountRacingLine(fig: HTMLElement): void {
     sim = createSimulation(track, { population: 150, seed: (Math.random() * 1e9) | 0 });
     recs.length = 0;
     pick = -1;
+    scrub = -1;
     range.max = '0';
     dirty = true;
   });
@@ -116,7 +117,9 @@ export function mountRacingLine(fig: HTMLElement): void {
   trace.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'mouse') scrubAt(e);
   });
-  trace.addEventListener('pointerleave', () => {
+  trace.addEventListener('pointerleave', (e) => {
+    // On desktop clear the hover scrub when the mouse leaves; on touch keep the last tapped point visible.
+    if (e.pointerType !== 'mouse') return;
     scrub = -1;
     dirty = true;
   });

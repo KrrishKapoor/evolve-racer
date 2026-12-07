@@ -1,6 +1,7 @@
 import { NET_LAYERS, GENOME_SIZE } from './types';
 import { gaussian } from './rng';
 
+export const TOURNAMENT_K = 4;
 export const MUTATION_RATE = 0.1;
 export const MUTATION_SIGMA = 0.3;
 export const FINE_MUTATION_SIGMA = 0.1;
