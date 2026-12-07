@@ -86,9 +86,9 @@ export interface Snapshot {
   angle: Float32Array;
   /** 1 while driving, decays to 0 over about half a second after a crash. */
   fade: Float32Array;
-  /** Index of the car currently furthest along, or -1. */
+  /** Fastest finisher this generation once anyone has finished, else the driving car furthest along, or -1. */
   leader: number;
-  /** Best lap ever on this track, seconds. 0 until a car completes a lap. */
+  /** Best lap ever on this track, seconds, including a car that finished this generation. 0 until a car completes a lap. */
   bestLap: number;
   detail: CarDetail | null;
 }

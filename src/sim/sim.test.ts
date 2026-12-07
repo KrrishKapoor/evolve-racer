@@ -377,6 +377,9 @@ test('a finished car parks past the line, stays the leader and counted, and repo
       px = snap.x[parked]; py = snap.y[parked]; pa = snap.angle[parked];
       expect(d.alive).toBe(true);
       expect(d.speed).toBe(0);
+      // Its controls are at rest, and the HUD's best lap already includes its time.
+      expect([d.activations[NEURON_COUNT - 2], d.activations[NEURON_COUNT - 1]]).toEqual([0, 0]);
+      expect(snap.bestLap).toBeGreaterThan(0);
       continue;
     }
     const d = snap.detail!;

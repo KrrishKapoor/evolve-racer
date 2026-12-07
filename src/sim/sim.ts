@@ -424,7 +424,9 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     snap.time = time;
     snap.alive = alive;
     snap.leader = leader;
-    snap.bestLap = bestLapEver;
+    // Best lap so far, including a finisher parked this generation, so the HUD shows the time as it crosses.
+    const live = firstFinisher >= 0 ? cars.lapTime[firstFinisher] : 0;
+    snap.bestLap = live > 0 && (bestLapEver === 0 || live < bestLapEver) ? live : bestLapEver;
     if (inspected >= 0) {
       detail.index = inspected;
       detail.alive = standing(inspected);
@@ -446,6 +448,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     inspectInputs.set(detailRays);
     inspectInputs[RAY_COUNT] = cars.alive[inspected] === 1 ? cars.speed[inspected] / TOP_SPEED : 0;
     forward(genomes, inspected * GENOME_SIZE, inspectInputs, detailAct);
+    // A parked finisher is not driving: show its outputs at rest rather than a phantom throttle.
+    if (cars.deadReason[inspected] === FINISHED) detailAct.fill(0, NEURON_COUNT - 2);
   }
 
   function inspect(index: number): void {
