@@ -8,6 +8,7 @@ import { createSimClient } from '../sim/client';
 import { createHud } from './hud';
 import { drawLineLayer, drawTrackLayer, makeLayer } from './layers';
 import { onTheme, palette, readPalette } from './theme';
+import { styledResize } from '../styles/theme';
 import { applyView, fitView, toWorld } from './view';
 import './hero.css';
 
@@ -18,7 +19,16 @@ declare global {
 }
 
 const FADE_BUCKETS = 4;
-const SEED = 7;
+const INITIAL_SEED = 7;
+
+function makeFreshSeed(prev: number): number {
+  const buf = new Uint32Array(1);
+  let s = prev;
+  for (let tries = 0; tries < 8 && s === prev; tries++) {
+    s = typeof crypto !== 'undefined' ? crypto.getRandomValues(buf)[0] : (Math.random() * 0x100000000) >>> 0;
+  }
+  return s === prev ? ((prev + 1) >>> 0) : s;
+}
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -35,6 +45,7 @@ export function mountHero(root: HTMLElement): void {
   presets.setAttribute('aria-label', 'Circuit');
   const drawBtn = h('button', 'text-btn draw-btn', 'Draw a track');
   drawBtn.type = 'button';
+  drawBtn.setAttribute('aria-pressed', 'false');
   const resetBtn = h('button', 'text-btn', 'Reset');
   resetBtn.type = 'button';
   resetBtn.setAttribute('aria-label', 'Reset evolution');
@@ -45,7 +56,8 @@ export function mountHero(root: HTMLElement): void {
   const stage = h('div', 'stage');
   const box = h('div', 'stage-box');
   const canvas = h('canvas', 'stage-canvas');
-  canvas.setAttribute('aria-label', 'Evolution running live. Click a car to inspect it.');
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Evolution running live. Click a car or press Enter to inspect the leader; use arrow keys to switch cars.');
   const hint = h('div', 'stage-hint');
   hint.hidden = true;
   const hintText = h('span', '', 'Draw one closed loop. Lift to build it.');
@@ -53,7 +65,16 @@ export function mountHero(root: HTMLElement): void {
   cancel.type = 'button';
   hint.append(hintText, cancel);
   const toast = h('div', 'stage-toast');
-  box.append(canvas, hint, toast);
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  const tip = h(
+    'div',
+    'stage-tip',
+    matchMedia('(pointer: coarse)').matches
+      ? 'Tap any car to inspect its network'
+      : 'Click any car to inspect its network',
+  );
+  box.append(canvas, hint, tip, toast);
   const inspectorEl = h('div', 'stage-inspector');
   inspectorEl.hidden = true;
   stage.append(box, inspectorEl);
@@ -69,17 +90,25 @@ export function mountHero(root: HTMLElement): void {
   let visible = true;
   let inspected = -1;
   let inspectedGen = -1;
+  let hasInspected = false;
+  try {
+    hasInspected = localStorage.getItem('inspected') === '1';
+  } catch {
+    // Private mode: dismissal remains for the current session only.
+  }
   let drawing = false;
   let stroke: number[] = [];
   let bestLine: Float32Array | null = null;
 
-  const client = createSimClient({ track, population, seed: SEED, warmup: 10 });
+  let seed = INITIAL_SEED;
+  // No warmup: a fresh load shows generation 1 and no best line until a generation has really finished on screen.
+  const client = createSimClient({ track, population, seed });
   const inspector = createInspector(inspectorEl);
   const closeInspector = h('button', 'icon-btn inspector-close');
   closeInspector.type = 'button';
   closeInspector.setAttribute('aria-label', 'Close car inspector');
   closeInspector.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
-  closeInspector.addEventListener('click', clearInspect);
+  closeInspector.addEventListener('click', () => clearInspect(true));
   inspectorEl.append(closeInspector);
   const view = { s: 1, ox: 0, oy: 0, rot: false };
   const trackLayer = makeLayer();
@@ -96,9 +125,17 @@ export function mountHero(root: HTMLElement): void {
     onPopulation(p) { population = p; client.setPopulation(p); restartUi(); },
   });
 
+  function updateTip(): void {
+    const nextHidden = hasInspected || drawing || speed === 'max';
+    if (tip.hidden === nextHidden) return;
+    tip.hidden = nextHidden;
+    renderLayers();
+  }
+
   function applySpeed(): void {
     client.setSpeed(playing && visible ? speed : 0);
     box.classList.toggle('is-max', speed === 'max');
+    updateTip();
   }
 
   // On wide screens the inspector floats over the right of the stage; the circuit slides left to clear it.
@@ -123,7 +160,9 @@ export function mountHero(root: HTMLElement): void {
 
   function renderLayers(): void {
     if (!w || !ht) return;
-    fitView(view, track, w - inset, ht, w < 500 ? 12 : 28);
+    const pad = w < 500 ? 12 : 28;
+    const tipReserve = tip.hidden ? 0 : 28;
+    fitView(view, track, w - inset, ht, pad, tipReserve);
     drawTrackLayer(trackLayer, track, w, ht, dpr, view);
     drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
   }
@@ -146,7 +185,8 @@ export function mountHero(root: HTMLElement): void {
   presets.append(...presetBtns);
   resetBtn.addEventListener('click', () => {
     setDrawing(false);
-    client.setTrack(track);
+    seed = makeFreshSeed(seed);
+    client.setTrack(track, seed);
     restartUi();
   });
 
@@ -165,12 +205,13 @@ export function mountHero(root: HTMLElement): void {
 
   client.onGeneration((s: GenerationStats) => {
     bestLine = s.bestLine;
-    drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
+    // Before the stage is sized (stylesheet not applied yet) the resize redraws this layer later.
+    if (w && ht) drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
     hud.push(s);
   });
 
   // Size and visibility
-  new ResizeObserver(() => {
+  new ResizeObserver(styledResize(() => {
     const r = box.getBoundingClientRect();
     w = r.width; ht = r.height;
     canvas.width = Math.round(w * dpr);
@@ -178,7 +219,7 @@ export function mountHero(root: HTMLElement): void {
     insetTo = -1; setInset(); inset = insetTo; insetStart = -1; // snap, no animation on resize
     renderLayers();
     hud.redraw();
-  }).observe(box);
+  })).observe(box);
 
   let inView = true;
   const updateVisible = () => {
@@ -192,21 +233,38 @@ export function mountHero(root: HTMLElement): void {
   document.addEventListener('visibilitychange', updateVisible);
 
   onTheme(() => {
-    requestAnimationFrame(() => {
-      readPalette();
-      renderLayers();
-      hud.redraw();
-    });
+    readPalette();
+    renderLayers();
+    hud.redraw();
   });
   readPalette();
 
   // Inspect
-  function clearInspect(): void {
+  let pendingReveal = false;
+  function openInspect(index: number, snap: Snapshot): void {
+    const wasHidden = inspectorEl.hidden;
+    inspected = index;
+    inspectedGen = snap.generation;
+    if (!hasInspected) {
+      hasInspected = true;
+      try { localStorage.setItem('inspected', '1'); } catch { /* ignore private mode */ }
+      updateTip();
+    }
+    client.inspect(index);
+    inspectorEl.hidden = false;
+    setInset();
+    if (wasHidden && !wide.matches) pendingReveal = true;
+  }
+
+  function clearInspect(restoreFocus = false): void {
+    const hadFocus = inspectorEl.contains(document.activeElement);
+    pendingReveal = false;
     inspected = -1;
     client.inspect(-1);
     inspector.hide();
     inspectorEl.hidden = true;
     setInset();
+    if (restoreFocus || hadFocus) canvas.focus({ preventScroll: true });
   }
 
   function pick(snap: Snapshot, x: number, y: number, radius: number): number {
@@ -255,11 +313,33 @@ export function mountHero(root: HTMLElement): void {
     const i = heldPick ? downCar : pick(snap, x, y, 36 / view.s);
     downCar = -1;
     if (i < 0) { clearInspect(); return; }
-    inspected = i;
-    inspectedGen = snap.generation;
-    client.inspect(i);
-    inspectorEl.hidden = false;
-    setInset();
+    openInspect(i, snap);
+  });
+
+  canvas.addEventListener('keydown', (e) => {
+    if (drawing || speed === 'max') return;
+    const snap = client.latest;
+    if (!snap || snap.count <= 0) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const target = snap.leader >= 0 ? snap.leader : 0;
+      openInspect(target, snap);
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      const start = inspected >= 0 ? inspected : (snap.leader >= 0 ? snap.leader : 0);
+      let next = (start + dir + snap.count) % snap.count;
+      // Prefer cycling across live cars when any remain alive.
+      if (snap.alive > 0) {
+        for (let step = 1; step <= snap.count; step++) {
+          const cand = (start + dir * step + snap.count * 2) % snap.count;
+          if (snap.fade[cand] >= 1) { next = cand; break; }
+        }
+      }
+      openInspect(next, snap);
+    }
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -280,7 +360,7 @@ export function mountHero(root: HTMLElement): void {
     const t = Math.min(maxX - minX, maxY - minY) * view.s >= 40 ? buildTrack(stroke) : null;
     stroke = [];
     if (!t) {
-      showToast('That loop crosses itself or is too small. Try a bigger, simpler shape.');
+      showToast('Draw a single closed loop without crossing itself, and make it a bit bigger.');
       return;
     }
     setDrawing(false);
@@ -302,6 +382,7 @@ export function mountHero(root: HTMLElement): void {
     stroke = [];
     box.classList.toggle('is-drawing', on);
     hint.hidden = !on;
+    updateTip();
     drawBtn.setAttribute('aria-pressed', String(on));
     toast.classList.remove('is-on');
     if (on) {
@@ -316,7 +397,7 @@ export function mountHero(root: HTMLElement): void {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (drawing) setDrawing(false);
-    else clearInspect();
+    else if (inspected >= 0) clearInspect(true);
   });
 
   // Frame loop
@@ -343,7 +424,14 @@ export function mountHero(root: HTMLElement): void {
       dbg.bestLap = snap.bestLap;
       dbg.alive = snap.alive;
       dbg.population = snap.count;
-      if (inspected >= 0 && snap.detail) inspector.update(snap.detail);
+      if (inspected >= 0 && snap.detail && snap.detail.index === inspected) {
+        inspector.update(snap.detail);
+        if (pendingReveal) {
+          pendingReveal = false;
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          requestAnimationFrame(() => inspectorEl.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }));
+        }
+      }
     }
     stepInset(now);
     draw(snap, now);
@@ -351,6 +439,9 @@ export function mountHero(root: HTMLElement): void {
   }
 
   function draw(snap: Snapshot | null, now: number): void {
+    // Unsized stage (stylesheet not applied yet): nothing to draw into, and 0x0 layers would throw.
+    // Returning keeps frame() ticking the sim.
+    if (!w || !ht) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (trackFadeStart >= 0) {
@@ -396,31 +487,58 @@ export function mountHero(root: HTMLElement): void {
     g.closePath();
   }
 
+  // Out-of-race cars leave marks until the generation ends, so the track shows where the population fails.
+  // Crashed (hit a wall): filled, fading quickly to a faint smudge. Stalled (stopped making progress):
+  // a hollow grey outline that fades more slowly to a faint outline where the car gave up.
+  const STALLED = 2;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function drawCars(snap: Snapshot): void {
     // Below about 0.6 px per world unit cars would vanish; keep them at least a few pixels long.
     const grow = Math.max(1, 5 / (CAR_LENGTH * view.s));
+    const n = snap.count, fade = snap.fade, reason = snap.reason;
     g.fillStyle = palette.car;
-    // Wrecks stay as faint marks until the generation ends: the track shows where the population fails.
     g.globalAlpha = 0.16;
     g.beginPath();
-    for (let i = 0; i < snap.count; i++) {
-      if (snap.fade[i] <= 0) carPath(snap, i, grow);
+    for (let i = 0; i < n; i++) {
+      if (fade[i] <= 0 && reason[i] !== STALLED) carPath(snap, i, grow);
     }
     g.fill();
     for (let b = 0; b < FADE_BUCKETS; b++) {
       g.globalAlpha = 0.16 + (b + 0.5) / FADE_BUCKETS * 0.44;
       g.beginPath();
-      for (let i = 0; i < snap.count; i++) {
-        const f = snap.fade[i];
-        if (f <= 0 || f >= 1 || Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS)) !== b) continue;
+      for (let i = 0; i < n; i++) {
+        const f = fade[i];
+        if (f <= 0 || f >= 1 || reason[i] === STALLED || Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS)) !== b) continue;
         carPath(snap, i, grow);
       }
       g.fill();
     }
+
+    // Stalled outlines. With reduced motion they skip the fade and show the resting mark at once.
+    g.strokeStyle = palette.ink3;
+    g.lineWidth = 1.25 / view.s;
+    g.lineJoin = 'round';
+    const still = reducedMotion.matches;
+    for (let b = -1; b < FADE_BUCKETS; b++) {
+      g.globalAlpha = b < 0 ? 0.4 : 0.4 + (b + 0.5) / FADE_BUCKETS * 0.6;
+      g.beginPath();
+      let any = false;
+      for (let i = 0; i < n; i++) {
+        if (reason[i] !== STALLED) continue;
+        const f = still ? 0 : fade[i];
+        const bucket = f <= 0 ? -1 : Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS));
+        if (bucket !== b) continue;
+        carPath(snap, i, grow);
+        any = true;
+      }
+      if (any) g.stroke();
+    }
+
     g.globalAlpha = 1;
+    g.fillStyle = palette.car;
     g.beginPath();
-    for (let i = 0; i < snap.count; i++) {
-      if (snap.fade[i] >= 1 && i !== snap.leader) carPath(snap, i, grow);
+    for (let i = 0; i < n; i++) {
+      if (fade[i] >= 1 && i !== snap.leader) carPath(snap, i, grow);
     }
     g.fill();
 
@@ -432,7 +550,7 @@ export function mountHero(root: HTMLElement): void {
     }
 
     const d = snap.detail;
-    if (inspected >= 0 && d) {
+    if (inspected >= 0 && d && d.index === inspected) {
       const px = 1 / view.s;
       g.strokeStyle = palette.ink2;
       g.lineWidth = px;

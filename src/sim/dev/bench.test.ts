@@ -21,7 +21,7 @@ test.skipIf(!env.BENCH)('deterministic evolution and step cost', () => {
     let steps = 0, stepMs = 0, fullSteps = 0, fullMs = 0, firstLapGen = 0, firstLap = 0;
     let genSteps = 0, fewSteps = 0, maxFew = 0, finalLap = 0;
     const durations: number[] = [], progress: string[] = [];
-    const warmupMs: Record<number, number> = {};
+    const msToGen: Record<number, number> = {};
     for (let g = 0; g < gens;) {
       const alive = sim.snapshot().alive;
       const a = performance.now();
@@ -35,7 +35,7 @@ test.skipIf(!env.BENCH)('deterministic evolution and step cost', () => {
         maxFew = Math.max(maxFew, fewSteps);
         if (g <= 8) durations.push(Number((genSteps * DT).toFixed(2)));
         genSteps = 0; fewSteps = 0;
-        if ([3, 5, 8, 10, 12, 15].includes(g)) warmupMs[g] = Math.round(performance.now() - start);
+        if ([3, 5, 8, 10, 12, 15].includes(g)) msToGen[g] = Math.round(performance.now() - start);
         if (s.bestLap > 0 && !firstLapGen) { firstLapGen = g; firstLap = s.bestLap; }
         finalLap = s.bestLapEver;
         if (g % 3 === 0 || g === 1) progress.push(`${g}:${s.bestLap > 0 ? s.bestLap.toFixed(2) + 's' : (s.bestProgress * 100).toFixed(0) + '%'}`);
@@ -44,7 +44,7 @@ test.skipIf(!env.BENCH)('deterministic evolution and step cost', () => {
     console.log(JSON.stringify({ track: p.id, seed, population, gens, length: Math.round(p.track.length),
       centrelineBound: +centrelineLapTime(p.track).toFixed(3), firstLapGen, firstLap: +firstLap.toFixed(3), finalLap: +finalLap.toFixed(3),
       msStepFull: +(fullMs / fullSteps).toFixed(3), fullSamples: fullSteps, msStepAverage: +(stepMs / steps).toFixed(3),
-      initMs: +initMs.toFixed(1), warmupMs, firstEightSeconds: durations, maxFewSeconds: +(maxFew * DT).toFixed(2) }));
+      initMs: +initMs.toFixed(1), msToGen, firstEightSeconds: durations, maxFewSeconds: +(maxFew * DT).toFixed(2) }));
     console.log('  ' + progress.join(' '));
   }
 }, 900000);

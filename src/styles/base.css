@@ -167,6 +167,26 @@ button {
   color: var(--ink-3);
 }
 
+.footer-links {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+}
+
+@media (pointer: coarse), (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .wordmark,
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.25rem;
+  }
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

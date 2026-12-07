@@ -12,20 +12,22 @@ export interface View {
   rot: boolean;
 }
 
-export function fitView(view: View, t: Track, w: number, h: number, pad: number): void {
+export function fitView(view: View, t: Track, w: number, h: number, pad: number, bottomPad = 0): void {
   const tw = t.maxX - t.minX;
   const th = t.maxY - t.minY;
   view.rot = h > w * 1.1 && tw > th;
   const [vw, vh] = view.rot ? [th, tw] : [tw, th];
-  const s = Math.max(Math.min((w - 2 * pad) / vw, (h - 2 * pad) / vh), 0.01);
+  const availH = Math.max(1, h - 2 * pad - bottomPad);
+  const s = Math.max(Math.min((w - 2 * pad) / vw, availH / vh), 0.01);
   const mx = (t.minX + t.maxX) / 2, my = (t.minY + t.maxY) / 2;
+  const cy = (h - bottomPad) / 2;
   view.s = s;
   if (view.rot) {
     view.ox = w / 2 + my * s;
-    view.oy = h / 2 - mx * s;
+    view.oy = cy - mx * s;
   } else {
     view.ox = w / 2 - mx * s;
-    view.oy = h / 2 - my * s;
+    view.oy = cy - my * s;
   }
 }
 

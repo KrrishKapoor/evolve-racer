@@ -86,9 +86,13 @@
   border: 1px solid var(--ink-3);
 }
 .nv-crashed .nv-net,
-.nv-crashed .nv-rays {
+.nv-crashed .nv-ray-bar,
+.nv-crashed .nv-ray-glyph {
   opacity: 0.55;
   transition: opacity var(--dur) var(--ease);
+}
+.nv-crashed .nv-ray .nv-val {
+  color: var(--ink-3);
 }
 
 .nv-speed {
@@ -183,6 +187,29 @@
   color: var(--ink-2);
   min-width: 0;
   text-align: center;
+}
+
+/* Compact desktop laptops (e.g. 1280×800): fit network and ray readings without clipping. */
+@media (min-width: 900px) and (max-height: 860px) {
+  .nv-inspector {
+    gap: 8px;
+    padding: 12px 14px 12px;
+  }
+  .nv-speed {
+    padding-bottom: 8px;
+  }
+  .nv-net {
+    min-height: 132px;
+  }
+  .nv-row-head {
+    padding-top: 8px;
+  }
+  .nv-ray {
+    gap: 3px;
+  }
+  .nv-ray-bar {
+    height: 18px;
+  }
 }
 
 /* Short viewports (landscape phones): the canvas already shows every ray, so drop the meters. */

@@ -41,6 +41,10 @@ export function createRaycaster(track: Track): (x: number, y: number, angle: num
 
   const rayCos = Float64Array.from(RAY_ANGLES, Math.cos), raySin = Float64Array.from(RAY_ANGLES, Math.sin);
   return (x, y, angle, out) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) {
+      out.fill(0);
+      return;
+    }
     const ch = Math.cos(angle) * RAY_RANGE, sh = Math.sin(angle) * RAY_RANGE;
     for (let k = 0; k < RAY_COUNT; k++) {
       // Heading rotated by the ray's fixed offset; avoids two trig calls per ray.

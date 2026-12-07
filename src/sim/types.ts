@@ -53,10 +53,14 @@ export interface Track {
   readonly startAngle: number;
 }
 
+/** Live or terminal status of a car. */
+export type CarStatus = 'driving' | 'crashed' | 'stalled' | 'finished';
+
 /** Live view of one inspected car. */
 export interface CarDetail {
   index: number;
   alive: boolean;
+  status: CarStatus;
   x: number;
   y: number;
   angle: number;
@@ -80,11 +84,13 @@ export interface Snapshot {
   x: Float32Array;
   y: Float32Array;
   angle: Float32Array;
-  /** 1 while driving, decays to 0 over about half a second after a crash. */
+  /** 1 while driving or finished; decays to 0 after a crash (0.5 s) or a stall (1.2 s). */
   fade: Float32Array;
-  /** Index of the car currently furthest along, or -1. */
+  /** Why each car is out: 0 driving, 1 crashed into a wall, 2 stalled (stopped making progress), 3 finished. */
+  reason: Uint8Array | Float32Array;
+  /** Fastest finisher this generation once anyone has finished, else the driving car furthest along, or -1. */
   leader: number;
-  /** Best lap ever on this track, seconds. 0 until a car completes a lap. */
+  /** Best lap ever on this track, seconds, including a car that finished this generation. 0 until a car completes a lap. */
   bestLap: number;
   detail: CarDetail | null;
 }
@@ -111,6 +117,11 @@ export interface SimOptions {
   seed: number;
 }
 
+/** Shared population normalisation for both Simulation and SimClient buffer sizing. */
+export function normalizePopulation(population: number): number {
+  return Number.isFinite(population) ? Math.max(2, Math.floor(population)) : 2;
+}
+
 /** Synchronous, deterministic simulation. No DOM. Same track + options => same history. */
 export interface Simulation {
   readonly track: Track;
@@ -132,10 +143,10 @@ export type SimSpeed = 0 | 1 | 4 | 'max';
 export interface SimClient {
   /** Latest snapshot received, or null before the first one. Valid until the next tick() resolves. */
   readonly latest: Snapshot | null;
-  /** Replace the circuit and restart evolution from generation 1, without warmup. */
-  setTrack(track: Track): void;
-  /** Restart evolution at generation 1 with a new population size, without warmup. */
-  setPopulation(population: number): void;
+  /** Replace the circuit and restart evolution from generation 1. Optional seed replaces the active seed. */
+  setTrack(track: Track, seed?: number): void;
+  /** Restart evolution at generation 1 with a new population size. Optional seed replaces the active seed. */
+  setPopulation(population: number, seed?: number): void;
   setSpeed(speed: SimSpeed): void;
   inspect(index: number): void;
   /** Call once per animation frame: advances the sim per the current speed and refreshes `latest`. */

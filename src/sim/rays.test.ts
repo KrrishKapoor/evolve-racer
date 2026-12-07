@@ -40,3 +40,16 @@ test('rays on a circular track match analytic distances', () => {
     }
   }
 });
+
+test('non-finite pose returns immediately with zero readings', () => {
+  const pts: number[] = [];
+  for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; pts.push(Math.cos(a) * 10, Math.sin(a) * 10); }
+  const t = buildTrack(pts)!;
+  const cast = createRaycaster(t);
+  const out = new Float32Array(RAY_COUNT).fill(1);
+  cast(t.startX, t.startY, Number.NaN, out);
+  expect(Array.from(out)).toEqual(new Array(RAY_COUNT).fill(0));
+  out.fill(1);
+  cast(Infinity, t.startY, 0, out);
+  expect(Array.from(out)).toEqual(new Array(RAY_COUNT).fill(0));
+});

@@ -70,7 +70,7 @@ export function createInspector(container: HTMLElement): Inspector {
 
   // Last rendered quantised values, so the DOM is only touched on change.
   let lastIndex = -1;
-  let lastAlive = -1;
+  let lastStatus = '';
   let lastSpeed = -1;
   const lastRay = new Int16Array(RAY_COUNT).fill(-1);
   let openRaf = 0;
@@ -90,10 +90,10 @@ export function createInspector(container: HTMLElement): Inspector {
         lastIndex = d.index;
         num.textContent = String(d.index);
       }
-      const alive = d.alive ? 1 : 0;
-      if (alive !== lastAlive) {
-        lastAlive = alive;
-        statusText.textContent = d.alive ? 'Driving' : 'Crashed';
+      const statusKey = d.status ?? (d.alive ? 'driving' : 'crashed');
+      if (statusKey !== lastStatus) {
+        lastStatus = statusKey;
+        statusText.textContent = statusKey === 'driving' ? 'Driving' : statusKey === 'finished' ? 'Finished' : statusKey === 'stalled' ? 'Stalled' : 'Crashed';
         dot.classList.toggle('nv-dead', !d.alive);
         root.classList.toggle('nv-crashed', !d.alive);
       }

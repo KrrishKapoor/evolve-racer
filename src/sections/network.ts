@@ -30,9 +30,9 @@ export function mountNetwork(fig: HTMLElement): void {
     if (i >= 0) inputs[i] = v;
   });
   const meta = el('div', 'xs-readout');
-  const steerEl = el('span', 'xs-num');
-  const throttleEl = el('span', 'xs-num');
-  const genEl = el('span', 'xs-num');
+  const steerEl = el('span', 'xs-num', '–');
+  const throttleEl = el('span', 'xs-num', '–');
+  const genEl = el('span', 'xs-num', '–');
   meta.append(pair('Steer', steerEl), pair('Throttle', throttleEl), pair('Generation', genEl));
   const hint = el('p', 'xs-hint', 'Drag any input bar to hold it there and watch the outputs respond.');
   fig.append(row, bars.root, meta, hint);
@@ -46,11 +46,13 @@ export function mountNetwork(fig: HTMLElement): void {
   runWhileVisible(fig, (dt) => {
     const { ctx, w, h } = s;
     if (!w) return;
-    // Evolve a few generations quickly first so the driver is worth watching.
+    // Evolve a few generations quickly first so the driver is worth watching. That
+    // fast-forward is headless: until it finishes only the empty circuit is drawn, so
+    // the reader never sees cars snapping back to the start (about 40-80ms of slices).
     if (held < 0 && dt > 0) {
       if (warm) {
         const t0 = performance.now();
-        while (performance.now() - t0 < 6) {
+        while (warm && performance.now() - t0 < 6) {
           const st = sim.step();
           if (st && st.generation >= 3) warm = false;
         }
@@ -58,6 +60,12 @@ export function mountNetwork(fig: HTMLElement): void {
         const st = sim.step();
         if (st) sim.inspect(0);
       }
+    }
+    if (warm) {
+      fitView(view, s, track.minX, track.minY, track.maxX, track.maxY, 12);
+      ctx.clearRect(0, 0, w, h);
+      drawTrack(ctx, track, view, tk);
+      return;
     }
     const snap = sim.snapshot();
     const d = snap.detail;
@@ -79,10 +87,15 @@ export function mountNetwork(fig: HTMLElement): void {
     ctx.clearRect(0, 0, w, h);
     drawTrack(ctx, track, view, tk);
     ctx.fillStyle = tk.car;
+    ctx.strokeStyle = tk.ink3;
+    ctx.lineWidth = 1;
     for (let i = 1; i < snap.count; i++) {
       if (snap.fade[i] <= 0) continue;
       ctx.globalAlpha = snap.fade[i] * 0.6;
-      ctx.fillRect(view.ox + snap.x[i] * view.scale - 1.5, view.oy + snap.y[i] * view.scale - 1.5, 3, 3);
+      const px = view.ox + snap.x[i] * view.scale, py = view.oy + snap.y[i] * view.scale;
+      // Stalled cars (stopped making progress) are hollow; crashed ones stay filled.
+      if (snap.reason[i] === 2) ctx.strokeRect(px - 1.5, py - 1.5, 3, 3);
+      else ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
     }
     ctx.globalAlpha = 1;
     const cx = view.ox + d.x * view.scale;

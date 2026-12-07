@@ -11,7 +11,13 @@ export function mountSees(fig: HTMLElement): void {
   const rays = new Float32Array(RAY_COUNT);
 
   const canvas = el('canvas', 'xs-canvas xs-canvas--sees');
-  canvas.setAttribute('aria-label', 'A car on the track with seven sensor rays. Drag up or down to move it across the track.');
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'slider');
+  canvas.setAttribute('aria-label', 'Car lateral position across the track. Drag up or down, or use arrow keys.');
+  canvas.setAttribute('aria-valuemin', '-100');
+  canvas.setAttribute('aria-valuemax', '100');
+  canvas.setAttribute('aria-valuenow', '0');
+  canvas.setAttribute('aria-valuetext', 'Centre of track');
   touchCanvas(canvas);
   const bars = createBars(RAY_ANGLES.map((_, i) => String(i + 1)), 'Ray readings, left to right. 1 means nothing within range.');
   const hint = el('p', 'xs-hint', 'Drag up or down to move the car across the track.');
@@ -35,6 +41,11 @@ export function mountSees(fig: HTMLElement): void {
 
   let downY = 0;
   let downLat = 0;
+  const syncSlider = () => {
+    const pct = Math.round((target / 1.25) * 100);
+    canvas.setAttribute('aria-valuenow', String(pct));
+    canvas.setAttribute('aria-valuetext', Math.abs(pct) < 8 ? 'Centre of track' : pct < 0 ? `${Math.abs(pct)}% toward left wall` : `${pct}% toward right wall`);
+  };
   canvas.addEventListener('pointerdown', (e) => {
     capture(canvas, e.pointerId);
     held = true;
@@ -45,6 +56,7 @@ export function mountSees(fig: HTMLElement): void {
   canvas.addEventListener('pointermove', (e) => {
     if (!held) return;
     target = Math.max(-1.25, Math.min(1.25, downLat + (e.clientY - downY) / (s.h * 0.3)));
+    syncSlider();
   });
   const up = () => {
     held = false;
@@ -52,6 +64,19 @@ export function mountSees(fig: HTMLElement): void {
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('keydown', (e) => {
+    let next = target;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next -= 0.15;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next += 0.15;
+    else if (e.key === 'Home') next = -1.25;
+    else if (e.key === 'End') next = 1.25;
+    else return;
+    e.preventDefault();
+    target = Math.max(-1.25, Math.min(1.25, next));
+    idle = 0;
+    hint.classList.add('is-used');
+    syncSlider();
+  });
 
   runWhileVisible(canvas, (dt) => {
     const { ctx, w, h } = s;

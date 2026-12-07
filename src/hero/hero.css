@@ -75,20 +75,26 @@
   height: 100%;
   display: block;
   cursor: pointer;
-  touch-action: pan-y; /* a swipe on the stage scrolls the page; drawing mode takes over below */
+  touch-action: pan-y pinch-zoom; /* a swipe scrolls or pinches the page; drawing mode takes over below */
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.is-drawing .stage-canvas {
-  cursor: crosshair;
-  touch-action: none;
+.stage-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: var(--radius);
 }
 
 .is-max .stage-canvas {
   cursor: default;
+}
+
+.is-drawing .stage-canvas {
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .stage-hint,
@@ -137,6 +143,28 @@
 .stage-toast.is-on {
   opacity: 1;
   translate: -50% 0;
+}
+
+.stage-tip {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.5rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stage) 82%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: var(--t-micro);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  pointer-events: none;
+  user-select: none;
+}
+
+.stage-tip[hidden] {
+  display: none;
 }
 
 .stage-inspector {
@@ -299,6 +327,7 @@
     min-height: 44px;
   }
   .text-btn {
+    min-width: 44px;
     min-height: 44px;
   }
   .hud-stats {
@@ -314,21 +343,20 @@
     width: 100%;
     gap: 0.5rem;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
   .hud-pop .micro {
     display: none;
   }
   .seg-btn {
-    min-width: 2.5rem;
+    min-width: 44px;
+    height: 44px;
   }
   .play-btn {
     width: 44px;
     height: 44px;
   }
   .inspector-close { width: 44px; height: 44px; }
-  .seg-btn {
-    height: 40px;
-  }
 }
 
 /* The copy sits beside the stage on short screens; the whole circuit fits above the fold. */
@@ -344,11 +372,12 @@
   .stage-bar { gap: 0.25rem; }
   .stage-actions { gap: 0.125rem; }
   .stage-presets { gap: 0; margin-left: -0.375rem; }
-  .text-btn { padding-inline: 0.375rem; min-height: 44px; }
+  .text-btn { padding-inline: 0.375rem; min-width: 44px; min-height: 44px; }
   .draw-btn { padding-inline: 0.625rem; }
   .hud-stats { gap: 1.25rem; flex-wrap: wrap; }
   .hud-spark { flex: 1; min-width: 6rem; }
-  .hud-controls { gap: 0.5rem; }
+  .hud-controls { gap: 0.5rem; flex-wrap: wrap; }
   .play-btn { width: 44px; height: 44px; }
-  .seg-btn { height: 40px; }
+  .inspector-close { width: 44px; height: 44px; }
+  .seg-btn { min-width: 44px; height: 44px; }
 }

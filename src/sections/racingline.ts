@@ -1,13 +1,67 @@
 // Why the racing line emerges: a population evolves headless on screen; compare any generation's best line with the first.
 import { PRESETS } from '../sim/presets';
 import { createSimulation, GRIP, TOP_SPEED } from '../sim/sim';
-import type { GenerationStats } from '../sim/types';
-import { capture, createSurface, getTokens, onTheme, runWhileVisible, el, drawTrack, fitView, rgba, touchCanvas, type View } from './canvas';
+import type { GenerationStats, Track } from '../sim/types';
+import { capture, createSurface, getTokens, onTheme, runWhileVisible, el, drawTrack, fitView, rgba, type View } from './canvas';
 
 const MAX_GEN = 40;
 const BUCKETS = 12;
 
-interface Rec { gen: number; line: Float32Array; lap: number; progress: number; limit?: Float32Array }
+interface Rec { gen: number; line: Float32Array; prog: Float32Array; lap: number; progress: number; limit?: Float32Array }
+
+/** Maps each recorded (x, y, speed) sample to monotonic 0..1 progress along the shared circuit. */
+function trackProgress(track: Track, line: Float32Array): Float32Array {
+  const count = line.length / 3;
+  const out = new Float32Array(count);
+  const { n, cx, cy, cum, length: L } = track;
+  let s = 0, lap = 0, best = 0;
+  const dist2 = (x: number, y: number, seg: number): [number, number] => {
+    const j = seg + 1 === n ? 0 : seg + 1;
+    const ax = cx[seg], ay = cy[seg];
+    const ex = cx[j] - ax, ey = cy[j] - ay;
+    const l2 = ex * ex + ey * ey;
+    let u = l2 > 0 ? ((x - ax) * ex + (y - ay) * ey) / l2 : 0;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const dx = ax + ex * u - x, dy = ay + ey * u - y;
+    return [dx * dx + dy * dy, u];
+  };
+  for (let i = 0; i < count; i++) {
+    const x = line[i * 3], y = line[i * 3 + 1];
+    let [d, u] = dist2(x, y, s);
+    for (;;) {
+      const nx = s + 1 === n ? 0 : s + 1;
+      const [dn, un] = dist2(x, y, nx);
+      if (dn < d) { d = dn; u = un; if (nx === 0) lap++; s = nx; continue; }
+      const pv = s === 0 ? n - 1 : s - 1;
+      const [dp, up] = dist2(x, y, pv);
+      if (dp < d) { d = dp; u = up; if (s === 0) lap--; s = pv; continue; }
+      break;
+    }
+    const frac = (lap * L + cum[s] + (cum[s + 1] - cum[s]) * u) / L;
+    if (frac > best) best = frac;
+    out[i] = Math.max(0, Math.min(1, best));
+  }
+  return out;
+}
+
+/** Interpolates (x, y) along `r.line` at shared-circuit progress fraction `frac` (0..1), or null if beyond reach. */
+function pointAtProgress(r: Rec, frac: number): [number, number] | null {
+  const p = r.prog;
+  const n = p.length;
+  if (n === 0 || frac > p[n - 1] + 1e-4) return null;
+  if (frac <= p[0]) return [r.line[0], r.line[1]];
+  let lo = 0, hi = n - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (p[mid] < frac) lo = mid;
+    else hi = mid;
+  }
+  const span = p[hi] - p[lo];
+  const f = span > 1e-6 ? Math.max(0, Math.min(1, (frac - p[lo]) / span)) : 0;
+  const x = r.line[lo * 3] + (r.line[hi * 3] - r.line[lo * 3]) * f;
+  const y = r.line[lo * 3 + 1] + (r.line[hi * 3 + 1] - r.line[lo * 3 + 1]) * f;
+  return [x, y];
+}
 
 /** Fastest speed (0..1 of top speed) the grip allows at each point of a line: sqrt(GRIP * radius). */
 function gripLimit(line: Float32Array): Float32Array {
@@ -38,8 +92,13 @@ export function mountRacingLine(fig: HTMLElement): void {
   const canvas = el('canvas', 'xs-canvas xs-canvas--line');
   canvas.setAttribute('aria-label', 'The circuit with the first and a later generation’s best lines, coloured by speed');
   const trace = el('canvas', 'xs-canvas xs-canvas--trace');
-  trace.setAttribute('aria-label', 'Speed along the lap for both lines');
-  touchCanvas(trace);
+  trace.tabIndex = 0;
+  trace.setAttribute('role', 'slider');
+  trace.setAttribute('aria-label', 'Lap position scrubber. Drag or use Left and Right arrow keys to compare both lines.');
+  trace.setAttribute('aria-valuemin', '0');
+  trace.setAttribute('aria-valuemax', '100');
+  trace.setAttribute('aria-valuenow', '0');
+  trace.setAttribute('aria-valuetext', 'Not scrubbing');
   const controls = el('div', 'xs-controls');
   const range = el('input', 'xs-range');
   range.type = 'range';
@@ -47,6 +106,7 @@ export function mountRacingLine(fig: HTMLElement): void {
   range.max = '0';
   range.value = '0';
   range.setAttribute('aria-label', 'Generation');
+  range.setAttribute('aria-valuetext', 'Generation 1');
   const lapEl = el('span', 'xs-num');
   const firstEl = el('span', 'xs-num');
   const readout = el('div', 'xs-readout');
@@ -76,6 +136,8 @@ export function mountRacingLine(fig: HTMLElement): void {
     sim = createSimulation(track, { population: 150, seed: (Math.random() * 1e9) | 0 });
     recs.length = 0;
     pick = -1;
+    scrub = -1;
+    syncScrubAria();
     range.max = '0';
     dirty = true;
   });
@@ -102,28 +164,66 @@ export function mountRacingLine(fig: HTMLElement): void {
   buildRamp();
   onTheme(buildRamp);
 
-  // Scrubbing the trace marks the same point on both lines.
+  // Scrubbing the trace marks the same point along the circuit on both lines.
   let scrub = -1;
+  const syncScrubAria = () => {
+    if (scrub < 0) {
+      trace.setAttribute('aria-valuenow', '0');
+      trace.setAttribute('aria-valuetext', 'Not scrubbing');
+    } else {
+      const pct = Math.round(scrub * 100);
+      trace.setAttribute('aria-valuenow', String(pct));
+      trace.setAttribute('aria-valuetext', `${pct}% around the lap`);
+    }
+  };
   const scrubAt = (e: PointerEvent) => {
     const r = trace.getBoundingClientRect();
     scrub = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    syncScrubAria();
     dirty = true;
   };
   trace.addEventListener('pointerdown', (e) => {
-    capture(trace, e.pointerId);
+    if (e.pointerType !== 'touch') capture(trace, e.pointerId);
     scrubAt(e);
   });
   trace.addEventListener('pointermove', (e) => {
-    if (e.buttons || e.pointerType === 'mouse') scrubAt(e);
+    if (e.buttons || e.pointerType === 'mouse' || e.pointerType === 'touch') scrubAt(e);
   });
-  trace.addEventListener('pointerleave', () => {
+  trace.addEventListener('pointerleave', (e) => {
+    // On desktop clear the hover scrub when the mouse leaves; on touch keep the last tapped point visible.
+    if (e.pointerType !== 'mouse') return;
     scrub = -1;
+    syncScrubAria();
+    dirty = true;
+  });
+  trace.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 0.01 : 0.05;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      scrub = scrub < 0 ? 0 : Math.min(1, scrub + step);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      scrub = scrub < 0 ? 0 : Math.max(0, scrub - step);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      scrub = 0;
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      scrub = 1;
+    } else if (e.key === 'Escape') {
+      if (scrub < 0) return;
+      e.preventDefault();
+      scrub = -1;
+    } else {
+      return;
+    }
+    syncScrubAria();
     dirty = true;
   });
 
   const onStats = (st: GenerationStats) => {
     // The sim replaces this array when the champion improves; it never mutates a recorded line.
-    recs.push({ gen: st.generation, line: st.bestLine, lap: st.bestLapEver, progress: st.bestProgress });
+    recs.push({ gen: st.generation, line: st.bestLine, prog: trackProgress(track, st.bestLine), lap: st.bestLapEver, progress: st.bestProgress });
     range.max = String(recs.length - 1);
     if (pick < 0) range.value = range.max;
     dirty = true;
@@ -158,6 +258,7 @@ export function mountRacingLine(fig: HTMLElement): void {
     else if (first) strokeLine(first.line, true);
 
     curLabel.textContent = cur ? `Generation ${cur.gen}` : 'Generation';
+    range.setAttribute('aria-valuetext', cur ? `Generation ${cur.gen}` : 'Generation 1');
     firstEl.textContent = first ? describe(first) : '–';
     lapEl.textContent = cur ? describe(cur) : '–';
     firstLabel.textContent = first ? `Generation ${first.gen}` : 'Generation 1';
@@ -168,11 +269,10 @@ export function mountRacingLine(fig: HTMLElement): void {
     if (scrub >= 0) {
       for (const r of [first, cur]) {
         if (!r) continue;
-        const span = r.lap > 0 ? 1 : Math.max(0.02, r.progress);
-        if (scrub > span) continue;
-        const i = Math.round((scrub / span) * (r.line.length / 3 - 1)) * 3;
-        const x = view.ox + r.line[i] * view.scale;
-        const y = view.oy + r.line[i + 1] * view.scale;
+        const pt = pointAtProgress(r, scrub);
+        if (!pt) continue;
+        const x = view.ox + pt[0] * view.scale;
+        const y = view.oy + pt[1] * view.scale;
         ctx.beginPath();
         ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.strokeStyle = r === first ? tk.ink3 : tk.ink;
@@ -245,15 +345,13 @@ export function mountRacingLine(fig: HTMLElement): void {
     ctx.fillText('START', 0, h - 3);
     ctx.textAlign = 'right';
     ctx.fillText('FINISH', w, h - 3);
-    // x is the fraction of each line's own samples, so both traces span the width when both finish.
+    // x is shared circuit progress (0..1), so both traces and scrub dots align at the same corners.
     const plot = (r: Rec, colored: boolean) => {
       const n = r.line.length / 3;
       if (n < 2) return;
-      // A line that did not finish only covers its share of the lap.
-      const span = r.lap > 0 ? 1 : Math.max(0.02, r.progress);
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1)) * span * w;
+        const x = r.prog[i] * w;
         const y = bot - r.line[i * 3 + 2] * (bot - top);
         if (i) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
@@ -270,7 +368,7 @@ export function mountRacingLine(fig: HTMLElement): void {
       const n = lim.length;
       ctx.beginPath();
       ctx.moveTo(0, top);
-      for (let i = 0; i < n; i++) ctx.lineTo((i / (n - 1)) * w, bot - lim[i] * (bot - top));
+      for (let i = 0; i < n; i++) ctx.lineTo(cur.prog[i] * w, bot - lim[i] * (bot - top));
       ctx.lineTo(w, top);
       ctx.closePath();
       ctx.fillStyle = tk.hairline;
@@ -284,7 +382,7 @@ export function mountRacingLine(fig: HTMLElement): void {
     if (cur && cur !== first) plot(cur, true);
     if (scrub >= 0) {
       ctx.fillStyle = tk.ink2;
-      ctx.fillRect(Math.round(scrub * w), top, 1, bot - top);
+      ctx.fillRect(Math.min(Math.max(0, w - 1), Math.round(scrub * w)), top, 1, bot - top);
     }
   }
 }

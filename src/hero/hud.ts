@@ -1,6 +1,7 @@
 // HUD: generation, best lap, alive, fitness sparkline, and the playback controls.
 import type { GenerationStats, SimSpeed } from '../sim/types';
 import { palette } from './theme';
+import { stylesApplied } from '../styles/theme';
 
 export interface HudHandlers {
   onPlay(playing: boolean): void;
@@ -20,7 +21,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 
 function stat(label: string): { root: HTMLElement; value: HTMLElement } {
   const root = el('div', 'hud-stat');
-  const value = el('div', 'hud-value', '0');
+  const value = el('div', 'hud-value', '—');
   root.append(el('div', 'micro', label), value);
   return { root, value };
 }
@@ -82,6 +83,9 @@ export function createHud(root: HTMLElement, h: HudHandlers) {
   let sw = 0, sh = 0;
 
   function drawSpark(): void {
+    // Unstyled, the canvas's box follows its backing size, so sizing it here would double it on every
+    // generation. The hero redraws the HUD when the stylesheet applies.
+    if (!stylesApplied()) return;
     const r = sparkCanvas.getBoundingClientRect();
     if (r.width !== sw || r.height !== sh) {
       sw = r.width; sh = r.height;
@@ -134,13 +138,17 @@ export function createHud(root: HTMLElement, h: HudHandlers) {
     g.fill();
   }
 
-  let lastGen = -1, lastLap = -1, lastAlive = -1;
+  let lastGen = -1, lastLap = -1, lastAlive = -1, lastPop = -1;
 
   return {
     set(generation: number, bestLap: number, aliveCount: number, population: number) {
       if (generation !== lastGen) { gen.value.textContent = String(generation); lastGen = generation; }
       if (bestLap !== lastLap) { lap.value.textContent = bestLap > 0 ? `${bestLap.toFixed(2)}s` : '—'; lastLap = bestLap; }
-      if (aliveCount !== lastAlive) { alive.value.innerHTML = `${aliveCount}<span class="hud-of">/${population}</span>`; lastAlive = aliveCount; }
+      if (aliveCount !== lastAlive || population !== lastPop) {
+        alive.value.innerHTML = `${aliveCount}<span class="hud-of">/${population}</span>`;
+        lastAlive = aliveCount;
+        lastPop = population;
+      }
     },
     push(s: GenerationStats) {
       hist.push(s.bestFitness);
@@ -150,6 +158,10 @@ export function createHud(root: HTMLElement, h: HudHandlers) {
     },
     reset() {
       hist.length = 0;
+      lastGen = -1; lastLap = -1; lastAlive = -1; lastPop = -1;
+      gen.value.textContent = '—';
+      lap.value.textContent = '—';
+      alive.value.textContent = '—';
       sparkLabel.textContent = 'Fitness';
       drawSpark();
     },

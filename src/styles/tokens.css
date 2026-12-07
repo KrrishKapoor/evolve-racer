@@ -8,8 +8,8 @@
   --surface: #ffffff;
   --stage: #f2f2f4; /* canvas backdrop */
   --ink: #1d1d1f;
-  --ink-2: #6e6e73;
-  --ink-3: #a1a1a6;
+  --ink-2: #525257;
+  --ink-3: #66666c;
   --hairline: rgba(0, 0, 0, 0.09);
   --asphalt: #e4e4e8; /* track surface */
   --wall: #1d1d1f;
@@ -51,8 +51,8 @@
     --surface: #161617;
     --stage: #111113;
     --ink: #f5f5f7;
-    --ink-2: #a1a1a6;
-    --ink-3: #6e6e73;
+    --ink-2: #b4b4b9;
+    --ink-3: #8e8e93;
     --hairline: rgba(255, 255, 255, 0.12);
     --asphalt: #1c1c1f;
     --wall: #f5f5f7;
@@ -70,8 +70,8 @@
   --surface: #161617;
   --stage: #111113;
   --ink: #f5f5f7;
-  --ink-2: #a1a1a6;
-  --ink-3: #6e6e73;
+  --ink-2: #b4b4b9;
+  --ink-3: #8e8e93;
   --hairline: rgba(255, 255, 255, 0.12);
   --asphalt: #1c1c1f;
   --wall: #f5f5f7;

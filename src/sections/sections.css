@@ -71,7 +71,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 .xs-canvas--sees { cursor: ns-resize; }
-.xs-canvas--trace { cursor: crosshair; }
+.xs-canvas--trace {
+  cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.xs-canvas:focus-visible,
+.xs-bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
 
 /* Bar strip */
 .xs-bars {
@@ -256,3 +269,10 @@
 /* Keep big demos inside a short landscape viewport. */
 .xs-canvas--sees,
 .xs-canvas--line { max-height: 80svh; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .xs-demo { gap: 0.5rem; }
+  .xs-canvas--line { max-height: 155px; }
+  .xs-canvas--trace { height: 80px; }
+  .xs-legend { font-size: var(--t-micro); gap: 0.375rem; }
+}

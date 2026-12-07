@@ -22,6 +22,7 @@ const rays = new Float32Array(RAY_COUNT);
 const detail: CarDetail = {
   index: 42,
   alive: true,
+  status: 'driving',
   x: 0,
   y: 0,
   angle: 0,
@@ -64,7 +65,10 @@ document.getElementById('toggle')!.onclick = () => {
   shown = !shown;
   if (!shown) inspector.hide();
 };
-document.getElementById('crash')!.onclick = () => (detail.alive = !detail.alive);
+document.getElementById('crash')!.onclick = () => {
+  detail.status = detail.status === 'driving' ? 'crashed' : detail.status === 'crashed' ? 'stalled' : 'driving';
+  detail.alive = detail.status === 'driving';
+};
 document.getElementById('mutate')!.onclick = () => {
   randomGenome(createRng(++seed), genome, 0);
   detail.index = (seed * 37) % 1000;

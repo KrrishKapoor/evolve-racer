@@ -1,4 +1,6 @@
 // Canvas colours, read from CSS tokens and refreshed whenever the theme changes.
+import { onTokens, tokenReader } from '../styles/theme';
+
 export interface Palette {
   stage: string;
   asphalt: string;
@@ -18,8 +20,7 @@ export const palette: Palette = {
 };
 
 export function readPalette(): void {
-  const cs = getComputedStyle(document.documentElement);
-  const v = (n: string) => cs.getPropertyValue(n).trim();
+  const v = tokenReader();
   palette.stage = v('--stage');
   palette.asphalt = v('--asphalt');
   palette.wall = v('--wall');
@@ -33,8 +34,7 @@ export function readPalette(): void {
   palette.cool = v('--cool');
 }
 
-/** Calls cb now-ish and on every theme change (manual toggle or system preference). */
+/** Calls cb on every theme change (manual toggle or system preference) and when the stylesheet first applies. */
 export function onTheme(cb: () => void): void {
-  window.addEventListener('themechange', cb);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', cb);
+  onTokens(cb);
 }
