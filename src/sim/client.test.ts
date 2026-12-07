@@ -22,11 +22,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('warmup is forwarded only on initial construction, never track/population reset', () => {
   const { sim, sent } = client(8);
-  expect(sent[0]).toMatchObject({ type: 'reset', epoch: 1, warmup: 8 });
+  expect(sent[0]).toMatchObject({ type: 'reset', epoch: 1, seed: 7, warmup: 8 });
   sim.setTrack(PRESETS[1].track);
-  expect(sent[1]).toMatchObject({ type: 'reset', epoch: 2, warmup: 0 });
+  expect(sent[1]).toMatchObject({ type: 'reset', epoch: 2, seed: 7, warmup: 0 });
+  sim.setTrack(PRESETS[1].track, 999);
+  expect(sent[2]).toMatchObject({ type: 'reset', epoch: 3, seed: 999, warmup: 0 });
   sim.setPopulation(500);
-  expect(sent[2]).toMatchObject({ type: 'reset', epoch: 3, population: 500, warmup: 0 });
+  expect(sent[3]).toMatchObject({ type: 'reset', epoch: 4, population: 500, seed: 999, warmup: 0 });
   sim.destroy();
 });
 

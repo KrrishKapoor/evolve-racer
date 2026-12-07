@@ -11,6 +11,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
   const listeners = new Set<(s: GenerationStats) => void>();
   let track = opts.track;
   let population = opts.population;
+  let seed = opts.seed;
   let epoch = 0;
   let latest: Snapshot | null = null;
   let spare: Float32Array | null = null; // buffer not referenced by `latest`
@@ -21,7 +22,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
   const reset = (warmup = 0) => {
     epoch++;
     latest = null;
-    send({ type: 'reset', epoch, track, population, seed: opts.seed, warmup });
+    send({ type: 'reset', epoch, track, population, seed, warmup });
   };
 
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -57,8 +58,8 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
 
   return {
     get latest() { return latest; },
-    setTrack(t) { track = t; reset(); },
-    setPopulation(p) { population = p; reset(); },
+    setTrack(t, nextSeed) { track = t; if (nextSeed !== undefined) seed = nextSeed; reset(); },
+    setPopulation(p, nextSeed) { population = p; if (nextSeed !== undefined) seed = nextSeed; reset(); },
     setSpeed(s: SimSpeed) { send({ type: 'speed', speed: s }); },
     inspect(index) { send({ type: 'inspect', index }); },
     tick() {

@@ -66,6 +66,43 @@ test('determinism: same seed gives identical stats', () => {
   expect(key(a)).not.toBe(key(c));
 });
 
+test('stagnation triggers fresh random immigrants while preserving elite champion', () => {
+  // Tiny population on Citadel stagnates quickly; verify after 5 flat generations the tail
+  // genome receives a fresh random draw (far from elite 0) while elite 0 remains unchanged.
+  const citadel = PRESETS.find((p) => p.id === 'citadel')!.track;
+  const sim = createSimulation(citadel, { population: 8, seed: 13 });
+  let best = -Infinity;
+  let flat = 0;
+  let prevElite = new Float32Array(GENOME_SIZE);
+  let sawImmigrant = false;
+  for (let gen = 0; gen < 60; gen++) {
+    let stats: GenerationStats | null = null;
+    while (!stats) stats = sim.step();
+    if (stats.bestFitness > best + 1e-6) {
+      best = stats.bestFitness;
+      flat = 0;
+    } else {
+      flat++;
+    }
+    sim.inspect(0);
+    const elite = new Float32Array(sim.snapshot().detail!.genome);
+    if (flat > 0) expect(elite).toEqual(prevElite);
+    prevElite = elite;
+    if (flat >= 5) {
+      // Tail slot (index pop - 1) is an immigrant: check it differs substantially from elite 0.
+      sim.inspect(sim.population - 1);
+      const tail = sim.snapshot().detail!.genome;
+      let diffCount = 0;
+      for (let i = 0; i < GENOME_SIZE; i++) if (Math.abs(tail[i] - elite[i]) > 1e-4) diffCount++;
+      // A normal mutated clone alters ~10% (~14) of genes; a fresh random genome alters virtually all 140.
+      expect(diffCount).toBeGreaterThan(GENOME_SIZE * 0.8);
+      sawImmigrant = true;
+      break;
+    }
+  }
+  expect(sawImmigrant).toBe(true);
+});
+
 test('inspect and pick', () => {
   const sim = createSimulation(track, { population: 50, seed: 1 });
   for (let s = 0; s < 30; s++) sim.step();

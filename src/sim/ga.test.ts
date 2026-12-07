@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { crossover, mutate, tournament } from './ga';
+import {
+  crossover, FINE_MUTATION_SIGMA, immigrantCount, IMMIGRANT_FRACTION,
+  mutate, MUTATION_SIGMA, offspringSigma, STAGNATION_GENS, tournament,
+} from './ga';
 import { createRng } from './rng';
 import { GENOME_SIZE, NET_LAYERS } from './types';
 
@@ -47,4 +50,28 @@ test('tournament favours fitter entries and stays in range', () => {
   }
   expect(sum / 2000).toBeGreaterThan(35); // uniform would average 24.5
   expect(tournament(f, 100, 400, r)).toBe(99);
+});
+
+test('offspringSigma uses full sigma before lapping and splits fine/explore tiers after lapping', () => {
+  expect(FINE_MUTATION_SIGMA).toBeLessThan(MUTATION_SIGMA);
+  for (let i = 0; i < 10; i++) expect(offspringSigma(i, 10, false)).toBe(MUTATION_SIGMA);
+  let fine = 0, explore = 0;
+  for (let i = 0; i < 10; i++) {
+    const s = offspringSigma(i, 10, true);
+    if (s === FINE_MUTATION_SIGMA) fine++;
+    else if (s === MUTATION_SIGMA) explore++;
+  }
+  expect(fine).toBe(5);
+  expect(explore).toBe(5);
+});
+
+test('immigrantCount injects 2%-5% fresh genomes only after stagnation threshold', () => {
+  expect(IMMIGRANT_FRACTION).toBeGreaterThanOrEqual(0.02);
+  expect(IMMIGRANT_FRACTION).toBeLessThanOrEqual(0.05);
+  for (let g = 0; g < STAGNATION_GENS; g++) expect(immigrantCount(980, g)).toBe(0);
+  const count = immigrantCount(980, STAGNATION_GENS);
+  expect(count).toBeGreaterThanOrEqual(Math.floor(980 * 0.02));
+  expect(count).toBeLessThanOrEqual(Math.ceil(980 * 0.05));
+  expect(immigrantCount(10, STAGNATION_GENS)).toBeGreaterThanOrEqual(1);
+  expect(immigrantCount(0, STAGNATION_GENS)).toBe(0);
 });

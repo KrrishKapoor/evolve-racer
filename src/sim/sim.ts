@@ -4,7 +4,9 @@ import {
 } from './types';
 import { createRng } from './rng';
 import { forward, randomGenome } from './nn';
-import { crossover, mutate, tournament } from './ga';
+import {
+  crossover, immigrantCount, mutate, MUTATION_RATE, offspringSigma, tournament,
+} from './ga';
 import { createRaycaster } from './rays';
 
 // Physics. Units: world units and seconds.
@@ -35,8 +37,6 @@ const LINE_EVERY = 4; // steps between best-line samples
 
 const ELITE_FRACTION = 0.02;
 const TOURNAMENT_K = 4;
-const MUTATION_RATE = 0.1;
-const MUTATION_SIGMA = 0.3;
 
 type Rng = () => number;
 
@@ -241,6 +241,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   let bestFitnessEver = -Infinity;
   let bestProgressEver = 0;
   let genBestProgress = 0;
+  let stagnantGens = 0;
 
   let inspected = -1;
   const detailRays = new Float32Array(RAY_COUNT);
@@ -276,6 +277,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     order.sort((a, b) => fitness[b] - fitness[a] || a - b);
     const champ = order[0];
     const bestFitness = fitness[champ];
+    if (bestFitness > bestFitnessEver + 1e-6) stagnantGens = 0;
+    else if (bestFitnessEver > -Infinity) stagnantGens++;
     if (cars.maxProgress[champ] > bestProgressEver) bestProgressEver = cars.maxProgress[champ];
     if (bestLap > 0 && (bestLapEver === 0 || bestLap < bestLapEver)) bestLapEver = bestLap;
     if (bestFitness > bestFitnessEver || bestLine.length === 0) {
@@ -299,7 +302,12 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     // Breed. Elites (champion first) are copied unchanged.
     const elites = Math.max(1, Math.round(pop * ELITE_FRACTION));
     for (let e = 0; e < elites; e++) next.set(genomes.subarray(order[e] * GENOME_SIZE, (order[e] + 1) * GENOME_SIZE), e * GENOME_SIZE);
-    for (let i = elites; i < pop; i++) {
+    const nonElites = pop - elites;
+    const immigrants = immigrantCount(nonElites, stagnantGens);
+    const bredEnd = pop - immigrants;
+    const bredCount = bredEnd - elites;
+    const lapping = bestLapEver > 0;
+    for (let i = elites; i < bredEnd; i++) {
       const a = tournament(fitness, pop, TOURNAMENT_K, rng);
       const off = i * GENOME_SIZE;
       if (rng() < 0.7) {
@@ -308,8 +316,9 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
       } else {
         next.set(genomes.subarray(a * GENOME_SIZE, (a + 1) * GENOME_SIZE), off);
       }
-      mutate(next, off, rng, MUTATION_RATE, MUTATION_SIGMA);
+      mutate(next, off, rng, MUTATION_RATE, offspringSigma(i - elites, bredCount, lapping));
     }
+    for (let i = bredEnd; i < pop; i++) randomGenome(rng, next, i * GENOME_SIZE);
     const tmp = genomes; genomes = next; next = tmp;
     if (inspected >= 0) detail.genome = genomes.subarray(inspected * GENOME_SIZE, (inspected + 1) * GENOME_SIZE);
 

@@ -132,10 +132,10 @@ export type SimSpeed = 0 | 1 | 4 | 'max';
 export interface SimClient {
   /** Latest snapshot received, or null before the first one. Valid until the next tick() resolves. */
   readonly latest: Snapshot | null;
-  /** Replace the circuit and restart evolution from generation 1, without warmup. */
-  setTrack(track: Track): void;
-  /** Restart evolution at generation 1 with a new population size, without warmup. */
-  setPopulation(population: number): void;
+  /** Replace the circuit and restart evolution from generation 1, without warmup. Optional seed replaces the active seed. */
+  setTrack(track: Track, seed?: number): void;
+  /** Restart evolution at generation 1 with a new population size, without warmup. Optional seed replaces the active seed. */
+  setPopulation(population: number, seed?: number): void;
   setSpeed(speed: SimSpeed): void;
   inspect(index: number): void;
   /** Call once per animation frame: advances the sim per the current speed and refreshes `latest`. */

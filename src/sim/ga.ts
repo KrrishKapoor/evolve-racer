@@ -1,6 +1,28 @@
 import { NET_LAYERS, GENOME_SIZE } from './types';
 import { gaussian } from './rng';
 
+export const MUTATION_RATE = 0.1;
+export const MUTATION_SIGMA = 0.3;
+export const FINE_MUTATION_SIGMA = 0.1;
+export const STAGNATION_GENS = 5;
+export const IMMIGRANT_FRACTION = 0.04;
+
+/**
+ * Choose mutation sigma for offspring `slot` among `total` bred offspring.
+ * Before any car finishes a lap, all offspring explore with MUTATION_SIGMA.
+ * Once cars are lapping, half fine-tune with FINE_MUTATION_SIGMA and half keep exploring.
+ */
+export function offspringSigma(slot: number, total: number, lapping: boolean): number {
+  if (!lapping) return MUTATION_SIGMA;
+  return slot * 2 < total ? FINE_MUTATION_SIGMA : MUTATION_SIGMA;
+}
+
+/** Number of fresh random genomes to inject into `nonElites` slots after stagnation. */
+export function immigrantCount(nonElites: number, stagnantGens: number): number {
+  if (stagnantGens < STAGNATION_GENS || nonElites <= 0) return 0;
+  return Math.min(nonElites, Math.max(1, Math.round(nonElites * IMMIGRANT_FRACTION)));
+}
+
 /**
  * Uniform crossover per neuron: each neuron's incoming weights and bias come
  * together from one parent, so useful feature detectors are not torn apart.

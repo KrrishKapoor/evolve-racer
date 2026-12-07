@@ -18,7 +18,16 @@ declare global {
 }
 
 const FADE_BUCKETS = 4;
-const SEED = 7;
+const INITIAL_SEED = 7;
+
+function makeFreshSeed(prev: number): number {
+  const buf = new Uint32Array(1);
+  let s = prev;
+  for (let tries = 0; tries < 8 && s === prev; tries++) {
+    s = typeof crypto !== 'undefined' ? crypto.getRandomValues(buf)[0] : (Math.random() * 0x100000000) >>> 0;
+  }
+  return s === prev ? ((prev + 1) >>> 0) : s;
+}
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -73,7 +82,8 @@ export function mountHero(root: HTMLElement): void {
   let stroke: number[] = [];
   let bestLine: Float32Array | null = null;
 
-  const client = createSimClient({ track, population, seed: SEED, warmup: 10 });
+  let seed = INITIAL_SEED;
+  const client = createSimClient({ track, population, seed, warmup: 10 });
   const inspector = createInspector(inspectorEl);
   const closeInspector = h('button', 'icon-btn inspector-close');
   closeInspector.type = 'button';
@@ -146,7 +156,8 @@ export function mountHero(root: HTMLElement): void {
   presets.append(...presetBtns);
   resetBtn.addEventListener('click', () => {
     setDrawing(false);
-    client.setTrack(track);
+    seed = makeFreshSeed(seed);
+    client.setTrack(track, seed);
     restartUi();
   });
 
