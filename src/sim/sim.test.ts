@@ -122,6 +122,67 @@ test.each([1, 7, 42])('early generations cull crawlers without waiting twenty se
   }
 });
 
+test('straggler cutoff does not kill an exploring leader pushing past the frontier', () => {
+  // On Meridian with 1000 cars (few = 10), verify that before the first lap:
+  // 1) a leader advancing past the previous frontier keeps running well beyond FEW_GRACE (2s)
+  //    after fewer than 10 cars remain alive, and
+  // 2) no generation ends via straggler cutoff while a frontier-pushing leader is still alive.
+  const sim = createSimulation(track, { population: 1000, seed: 1 });
+  const few = 10;
+  let extendedPastGrace = false;
+  let prevFrontier = 0;
+
+  const replayTo = (genome: Float32Array, targetTime: number): { alive: boolean; maxProgress: number } => {
+    const d = createDriver(track, 1);
+    const c = d.cars;
+    c.x[0] = track.startX; c.y[0] = track.startY; c.angle[0] = track.startAngle;
+    c.speed[0] = 0; c.alive[0] = 1; c.fade[0] = 1;
+    const rays = new Float32Array(RAY_COUNT), act = new Float32Array(NEURON_COUNT);
+    let t = 0;
+    while (c.alive[0] && t < targetTime) {
+      d.stepCar(0, genome, 0, t, rays, act);
+      t += DT;
+    }
+    return { alive: c.alive[0] === 1, maxProgress: c.maxProgress[0] };
+  };
+
+  const leaderGenome = new Float32Array(GENOME_SIZE);
+  for (let gen = 0; gen < 12; gen++) {
+    let fewAt = -1;
+    let hasLeader = false;
+    let prevTime = 0;
+    for (;;) {
+      const stats = sim.step();
+      if (stats) {
+        if (stats.bestLap === 0 && stats.bestProgress < 0.9 && stats.bestProgress * track.length > prevFrontier + 1 && hasLeader && prevTime < 29) {
+          // If the generation ended via endAt while a car was still alive, that car must be a
+          // trailing straggler behind an already-dead champion, never the frontier-pushing leader.
+          const r = replayTo(leaderGenome, prevTime + DT + 1e-6);
+          if (r.alive) expect(r.maxProgress).toBeLessThan(stats.bestProgress * track.length - 1);
+        }
+        if (stats.bestLap > 0) {
+          expect(extendedPastGrace).toBe(true);
+          return;
+        }
+        prevFrontier = Math.max(prevFrontier, stats.bestProgress * track.length);
+        break;
+      }
+      const snap = sim.snapshot();
+      prevTime = snap.time;
+      if (snap.leader >= 0) {
+        sim.inspect(snap.leader);
+        leaderGenome.set(sim.snapshot().detail!.genome);
+        hasLeader = true;
+      }
+      if (snap.alive < few) {
+        if (fewAt < 0) fewAt = snap.time;
+        else if (snap.time - fewAt > 2.2) extendedPastGrace = true;
+      }
+    }
+  }
+  expect(extendedPastGrace).toBe(true);
+});
+
 test('evolution finishes a lap and keeps improving (Meridian, 1000 cars)', () => {
   const stats = run(1, 20, 1000);
   const firstLap = stats.findIndex((s) => s.bestLap > 0);

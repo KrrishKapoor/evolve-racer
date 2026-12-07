@@ -239,6 +239,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   let bestLapEver = 0;
   let bestLine: Float32Array = new Float32Array(0);
   let bestFitnessEver = -Infinity;
+  let bestProgressEver = 0;
+  let genBestProgress = 0;
 
   let inspected = -1;
   const detailRays = new Float32Array(RAY_COUNT);
@@ -274,14 +276,15 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     order.sort((a, b) => fitness[b] - fitness[a] || a - b);
     const champ = order[0];
     const bestFitness = fitness[champ];
+    if (cars.maxProgress[champ] > bestProgressEver) bestProgressEver = cars.maxProgress[champ];
     if (bestLap > 0 && (bestLapEver === 0 || bestLap < bestLapEver)) bestLapEver = bestLap;
     if (bestFitness > bestFitnessEver || bestLine.length === 0) {
       bestFitnessEver = bestFitness;
       bestLine = recordLine(track, genomes, champ * GENOME_SIZE, cars.lapTime[champ] > 0 ? cars.lapTime[champ] + 1 : time);
-      if (bestLap === 0) {
-        const recordedTime = (bestLine.length / 3 - 1) * LINE_EVERY * DT;
-        exploreUntil = Math.max(exploreUntil, recordedTime + FEW_GRACE);
-      }
+      const recordedTime = cars.lapTime[champ] > 0
+        ? cars.lapTime[champ]
+        : (bestLine.length / 3 - 1) * LINE_EVERY * DT;
+      exploreUntil = Math.max(exploreUntil, recordedTime + FEW_GRACE);
     }
     const stats: GenerationStats = {
       generation,
@@ -315,12 +318,14 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     alive = pop;
     firstLap = 0;
     endAt = 0;
+    genBestProgress = 0;
     spawn(cars, track);
     return stats;
   }
 
   function step(): GenerationStats | null {
     let count = 0;
+    let advancedFrontier = false;
     for (let i = 0; i < pop; i++) {
       if (!cars.alive[i]) {
         if (cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / FADE_TIME);
@@ -328,8 +333,17 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
       }
       const isDetail = i === inspected;
       driver.stepCar(i, genomes, i * GENOME_SIZE, time, isDetail ? detailRays : rays, isDetail ? detailAct : act);
-      if (cars.alive[i]) count++;
-      else cars.fade[i] = 1 - DT / FADE_TIME; // so fade < 1 exactly when crashed
+      const p = cars.maxProgress[i];
+      if (cars.alive[i]) {
+        count++;
+        if (p > genBestProgress) {
+          genBestProgress = p;
+          if (p > bestProgressEver) advancedFrontier = true;
+        }
+      } else {
+        if (p > genBestProgress) genBestProgress = p;
+        cars.fade[i] = 1 - DT / FADE_TIME; // so fade < 1 exactly when crashed
+      }
       if (firstLap === 0 && cars.lapTime[i] > 0) firstLap = cars.lapTime[i];
     }
     time += DT;
@@ -337,7 +351,9 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     if (count === 0 || time >= timeCap || (firstLap > 0 && time > firstLap * 1.15)) return endGeneration();
     if (firstLap === 0 && count < few) {
       if (endAt === 0) endAt = Math.max(time + FEW_GRACE, exploreUntil);
-      else if (time >= endAt && !nearLap()) return endGeneration();
+      // Keep extending the straggler cutoff while the leader is actively pushing past the frontier.
+      if (advancedFrontier) endAt = Math.max(endAt, time + FEW_GRACE);
+      if (time >= endAt && !nearLap()) return endGeneration();
     }
     return null;
   }
