@@ -205,7 +205,8 @@ export function mountHero(root: HTMLElement): void {
 
   client.onGeneration((s: GenerationStats) => {
     bestLine = s.bestLine;
-    drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
+    // Before the stage is sized (stylesheet not applied yet) the resize redraws this layer later.
+    if (w && ht) drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
     hud.push(s);
   });
 
@@ -438,6 +439,9 @@ export function mountHero(root: HTMLElement): void {
   }
 
   function draw(snap: Snapshot | null, now: number): void {
+    // Unsized stage (stylesheet not applied yet): nothing to draw into, and 0x0 layers would throw.
+    // Returning keeps frame() ticking the sim.
+    if (!w || !ht) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (trackFadeStart >= 0) {
