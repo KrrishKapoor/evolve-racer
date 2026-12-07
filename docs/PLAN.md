@@ -59,7 +59,7 @@ Physics (keep it this simple; it is what makes a racing line emerge):
 
 Evolution:
 
-- A generation ends when every car is dead, or once the leader has finished one lap from the standing start and the rest have had about 15% longer, or at a hard time cap.
+- A generation ends as soon as no car is still driving (each has crashed, stalled, or finished and parked past the line), or once the leader has finished one lap from the standing start and the rest have had 25% longer, or at a hard time cap.
 - Fitness in laps: fraction of the lap covered; for finishers `1 + reference / lapTime` style bonus so faster laps always rank higher.
 - Next generation: a few elites copied unchanged (the champion is always car 0), the rest by tournament selection + crossover + gaussian mutation. Tune so a 1000-car population reliably finishes a lap on every preset within about 15 generations and keeps shaving lap time afterwards. Verify that with a headless script or test, not by hope.
 - `bestLine` in `GenerationStats` is the recorded path of the best car so far (x, y, speed triples, sampled every few steps).
