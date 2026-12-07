@@ -319,7 +319,7 @@ test('live leader advancing past prior frontier is not cut off behind a crashed 
   }
 });
 
-test('post-first-lap grace keeps the generation open until 1.25x firstLap for slower finishers', () => {
+test('post-first-lap grace keeps the generation open until 1.25x firstLap while other cars are still driving', () => {
   const oval = PRESETS.find((p) => p.id === 'oval')!.track;
   const sim = createSimulation(oval, { population: 600, seed: 1 });
   let firstLap = 0;
@@ -338,6 +338,57 @@ test('post-first-lap grace keeps the generation open until 1.25x firstLap for sl
       elapsed = 0;
     }
   }
+});
+
+test('a generation ends on the step its last driving car finishes, not after the grace', () => {
+  // Regression: a lone survivor used to cross the line and keep lapping for another 25% of
+  // its lap time before the reset. Oval, 60 cars, seed 7: in generation 2 every other car is
+  // out by the time the first finisher crosses, so nothing is left to wait for.
+  const oval = PRESETS.find((p) => p.id === 'oval')!.track;
+  const sim = createSimulation(oval, { population: 60, seed: 7 });
+  let elapsed = 0;
+  for (;;) {
+    const stats = sim.step();
+    elapsed += DT;
+    if (!stats) continue;
+    if (stats.generation === 2) {
+      expect(stats.bestLap).toBeGreaterThan(0);
+      expect(elapsed - stats.bestLap).toBeGreaterThanOrEqual(0);
+      expect(elapsed - stats.bestLap).toBeLessThan(DT * 1.01);
+      return;
+    }
+    elapsed = 0;
+  }
+});
+
+test('a finished car parks past the line, stays the leader and counted, and reports finished', () => {
+  const oval = PRESETS.find((p) => p.id === 'oval')!.track;
+  const sim = createSimulation(oval, { population: 60, seed: 1 });
+  let parked = -1, px = 0, py = 0, pa = 0, checks = 0;
+  for (let n = 0; n < 400000 && checks < 30; n++) {
+    if (sim.step()) { parked = -1; continue; } // that generation ended before we saw enough; try the next
+    const snap = sim.snapshot();
+    if (parked < 0) {
+      if (snap.leader < 0) continue;
+      sim.inspect(snap.leader);
+      const d = sim.snapshot().detail!;
+      if (d.status !== 'finished') continue;
+      parked = snap.leader;
+      px = snap.x[parked]; py = snap.y[parked]; pa = snap.angle[parked];
+      expect(d.alive).toBe(true);
+      expect(d.speed).toBe(0);
+      continue;
+    }
+    const d = snap.detail!;
+    expect(d.index).toBe(parked);
+    expect(d.status).toBe('finished');
+    expect(snap.leader).toBe(parked);
+    expect([snap.x[parked], snap.y[parked], snap.angle[parked]]).toEqual([px, py, pa]);
+    expect(snap.fade[parked]).toBe(1);
+    expect(snap.alive).toBeGreaterThanOrEqual(2); // the parked finisher plus a car still driving
+    checks++;
+  }
+  expect(checks).toBe(30);
 });
 
 test('straggler cutoff does not kill an exploring leader pushing past the frontier', () => {

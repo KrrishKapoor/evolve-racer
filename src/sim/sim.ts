@@ -24,6 +24,7 @@ export const GRIP = 600;
 const STALL_TIME = 2.5;
 const STALL_GAIN = 150;
 // Post-first-lap grace multiplier: let slower clean finishers complete their lap and enter breeding.
+// The generation still ends at once when no car is left driving (every car finished or out).
 const LAP_GRACE = 1.25;
 // Trim generations with a handful of survivors, but give the best discovered
 // driver time to reach its previous frontier and explore beyond it.
@@ -32,6 +33,7 @@ const FEW_MIN = 3;
 const FEW_GRACE = 2;
 const NEAR_LAP = 0.9;
 const BACKWARD = 30; // units behind best progress => dead
+const FINISHED = 3; // deadReason for a car parked after completing its lap
 const FADE_TIME = 0.5;
 const LINE_EVERY = 4; // steps between best-line samples
 
@@ -47,7 +49,7 @@ interface Cars {
   angle: Float32Array;
   speed: Float32Array;
   alive: Uint8Array;
-  /** 0 = alive, 1 = crashed into wall, 2 = stalled or reversed. */
+  /** 0 = driving, 1 = crashed into wall, 2 = stalled or reversed, 3 = finished (parked past the line). */
   deadReason: Uint8Array;
   fade: Float32Array;
   seg: Int32Array; // nearest centreline segment
@@ -241,6 +243,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   let time = 0;
   let alive = pop;
   let firstLap = 0; // sim time when the first car of this generation finished
+  let finished = 0; // cars parked past the line this generation
+  let firstFinisher = -1; // index of the fastest finisher, shown as the leader once anyone finishes
   let endAt = 0; // early-end deadline once only a few cars are left
   let exploreUntil = 0;
   const few = Math.max(FEW_MIN, Math.ceil(pop * FEW_FRACTION));
@@ -337,6 +341,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     time = 0;
     alive = pop;
     firstLap = 0;
+    finished = 0;
+    firstFinisher = -1;
     endAt = 0;
     spawn(cars, track);
     refreshInspected();
@@ -350,13 +356,20 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     let tickFirstLap = 0;
     for (let i = 0; i < pop; i++) {
       if (!cars.alive[i]) {
-        if (cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / FADE_TIME);
+        if (cars.deadReason[i] !== FINISHED && cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / FADE_TIME);
         continue;
       }
       const prevMax = cars.maxProgress[i];
       driver.stepCar(i, genomes, i * GENOME_SIZE, time, rays, act);
       const p = cars.maxProgress[i];
-      if (cars.alive[i]) {
+      if (cars.alive[i] && cars.lapTime[i] > 0) {
+        // Finished: park just past the line. Its lap time and fitness are final, so it stops
+        // driving and no longer holds the generation open; it stays drawn at full strength.
+        cars.alive[i] = 0;
+        cars.deadReason[i] = FINISHED;
+        cars.speed[i] = 0;
+        finished++;
+      } else if (cars.alive[i]) {
         count++;
         if (p > liveLeaderMax || (p === liveLeaderMax && p > prevMax)) {
           liveLeaderMax = p;
@@ -365,12 +378,14 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
       } else {
         cars.fade[i] = 1 - DT / FADE_TIME; // so fade < 1 exactly when crashed
       }
+      if (cars.deadReason[i] === FINISHED && (firstFinisher < 0 || cars.lapTime[i] < cars.lapTime[firstFinisher])) firstFinisher = i;
       const lt = cars.lapTime[i];
       if (firstLap === 0 && lt > 0 && (tickFirstLap === 0 || lt < tickFirstLap)) tickFirstLap = lt;
     }
     if (firstLap === 0 && tickFirstLap > 0) firstLap = tickFirstLap;
     time += DT;
-    alive = count;
+    alive = count + finished;
+    // count is cars still driving: once every car has finished or is out, nothing can change.
     if (count === 0 || time >= timeCap || (firstLap > 0 && time > firstLap * LAP_GRACE)) return endGeneration();
     const advancedFrontier = liveLeaderAdvanced && liveLeaderMax > bestProgressEver;
     if (firstLap === 0 && count < few) {
@@ -390,13 +405,20 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
 
   function statusOf(i: number): CarStatus {
     if (cars.alive[i] === 1) return 'driving';
-    return cars.deadReason[i] === 2 ? 'stalled' : 'crashed';
+    const r = cars.deadReason[i];
+    return r === FINISHED ? 'finished' : r === 2 ? 'stalled' : 'crashed';
   }
 
+  /** Driving or finished: still in the race rather than out of it. */
+  const standing = (i: number) => cars.alive[i] === 1 || cars.deadReason[i] === FINISHED;
+
   function snapshot(): Snapshot {
-    let leader = -1, best = -Infinity;
-    for (let i = 0; i < pop; i++) {
-      if (cars.alive[i] && cars.progress[i] > best) { best = cars.progress[i]; leader = i; }
+    // The leader is the fastest finisher once anyone has finished, else the driving car furthest along.
+    let leader = firstFinisher, best = -Infinity;
+    if (leader < 0) {
+      for (let i = 0; i < pop; i++) {
+        if (cars.alive[i] && cars.progress[i] > best) { best = cars.progress[i]; leader = i; }
+      }
     }
     snap.generation = generation;
     snap.time = time;
@@ -405,12 +427,12 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     snap.bestLap = bestLapEver;
     if (inspected >= 0) {
       detail.index = inspected;
-      detail.alive = cars.alive[inspected] === 1;
+      detail.alive = standing(inspected);
       detail.status = statusOf(inspected);
       detail.x = cars.x[inspected];
       detail.y = cars.y[inspected];
       detail.angle = cars.angle[inspected];
-      detail.speed = detail.alive ? cars.speed[inspected] / TOP_SPEED : 0;
+      detail.speed = cars.alive[inspected] === 1 ? cars.speed[inspected] / TOP_SPEED : 0;
       snap.detail = detail;
     } else snap.detail = null;
     return snap;
@@ -439,7 +461,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
       const dx = cars.x[i] - x, dy = cars.y[i] - y;
       const d = dx * dx + dy * dy;
       if (d > radius * radius) continue;
-      const al = cars.alive[i] === 1;
+      const al = standing(i);
       if ((al && !bestAlive) || (al === bestAlive && d < bestD)) { best = i; bestD = d; bestAlive = al; }
     }
     return best;

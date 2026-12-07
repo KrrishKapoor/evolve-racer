@@ -54,7 +54,7 @@ export interface Track {
 }
 
 /** Live or terminal status of a car. */
-export type CarStatus = 'driving' | 'crashed' | 'stalled';
+export type CarStatus = 'driving' | 'crashed' | 'stalled' | 'finished';
 
 /** Live view of one inspected car. */
 export interface CarDetail {
