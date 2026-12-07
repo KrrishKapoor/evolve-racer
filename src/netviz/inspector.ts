@@ -93,7 +93,7 @@ export function createInspector(container: HTMLElement): Inspector {
       const statusKey = d.status ?? (d.alive ? 'driving' : 'crashed');
       if (statusKey !== lastStatus) {
         lastStatus = statusKey;
-        statusText.textContent = statusKey === 'driving' ? 'Driving' : statusKey === 'stalled' ? 'Stalled' : 'Crashed';
+        statusText.textContent = statusKey === 'driving' ? 'Driving' : statusKey === 'finished' ? 'Finished' : statusKey === 'stalled' ? 'Stalled' : 'Crashed';
         dot.classList.toggle('nv-dead', !d.alive);
         root.classList.toggle('nv-crashed', !d.alive);
       }
