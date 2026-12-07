@@ -217,6 +217,106 @@ test('inspected car reports distinct driving, crashed, and stalled statuses', ()
   expect(sawStalled).toBe(true);
 });
 
+test('wall collision on finish-crossing step marks car crashed without awarding a lap', () => {
+  const oval = PRESETS.find((p) => p.id === 'oval')!.track;
+  const d = createDriver(oval, 1);
+  const g = new Float32Array(GENOME_SIZE);
+  g[GENOME_SIZE - 1] = 5; // full throttle
+  const c = d.cars;
+  const lastSeg = oval.n - 1;
+  // Place car just before start/finish, near the outer wall, angled outward so it hits the wall on this step.
+  const nx = -(oval.cy[0] - oval.cy[lastSeg]);
+  const ny = oval.cx[0] - oval.cx[lastSeg];
+  const nl = Math.hypot(nx, ny);
+  const ux = nx / nl, uy = ny / nl;
+  const limit = oval.halfWidth - CAR_WIDTH / 2;
+  c.x[0] = oval.cx[lastSeg] + ux * (limit - 0.5);
+  c.y[0] = oval.cy[lastSeg] + uy * (limit - 0.5);
+  c.angle[0] = Math.atan2(oval.cy[0] - oval.cy[lastSeg], oval.cx[0] - oval.cx[lastSeg]) + 0.7;
+  c.speed[0] = TOP_SPEED;
+  c.alive[0] = 1; c.fade[0] = 1; c.seg[0] = lastSeg; c.lap[0] = 0;
+  c.progress[0] = oval.cum[lastSeg]; c.maxProgress[0] = oval.cum[lastSeg];
+  const rays = new Float32Array(RAY_COUNT), act = new Float32Array(NEURON_COUNT);
+  d.stepCar(0, g, 0, 5, rays, act);
+  expect(c.alive[0]).toBe(0);
+  expect(c.deadReason[0]).toBe(1);
+  expect(c.lapTime[0]).toBe(0);
+});
+
+test('inspected car refreshes rays/activations at generation spawn and keeps dead speed input at 0', () => {
+  const sim = createSimulation(track, { population: 120, seed: 3 });
+  sim.inspect(0);
+  // Step until car 0 dies or generation ends; verify consistent speed input whenever dead.
+  let checkedDead = false;
+  let genStats: GenerationStats | null = null;
+  while (!genStats) {
+    genStats = sim.step();
+    const d = sim.snapshot().detail!;
+    if (!d.alive && !checkedDead) {
+      expect(d.speed).toBe(0);
+      expect(d.activations[RAY_COUNT]).toBe(0);
+      // Re-inspecting a dead car keeps speed input at 0 too.
+      sim.inspect(d.index);
+      expect(sim.snapshot().detail!.activations[RAY_COUNT]).toBe(0);
+      checkedDead = true;
+    }
+  }
+  // Right after generation spawn (time === 0), inspected detail must reflect spawn pose (speed 0, not prior gen).
+  const spawned = sim.snapshot();
+  expect(spawned.time).toBe(0);
+  expect(spawned.detail!.alive).toBe(true);
+  expect(spawned.detail!.speed).toBe(0);
+  expect(spawned.detail!.activations[RAY_COUNT]).toBe(0);
+  expect(spawned.detail!.x).toBeCloseTo(track.startX, 4);
+  expect(spawned.detail!.y).toBeCloseTo(track.startY, 4);
+});
+
+test('live leader advancing past prior frontier is not cut off behind a crashed champion (Meridian 120 cars)', () => {
+  // Reproduces QA1 finding: on Meridian seed 1 pop 120, a live survivor past the prior frontier
+  // must not be cut off by endAt just because a crashed champion had slightly higher progress.
+  const sim = createSimulation(track, { population: 120, seed: 1 });
+  let prevFrontier = 0;
+  const replayTo = (genome: Float32Array, targetTime: number) => {
+    const d = createDriver(track, 1);
+    const c = d.cars;
+    c.x[0] = track.startX; c.y[0] = track.startY; c.angle[0] = track.startAngle;
+    c.alive[0] = 1; c.fade[0] = 1;
+    const rays = new Float32Array(RAY_COUNT), act = new Float32Array(NEURON_COUNT);
+    let t = 0;
+    while (c.alive[0] && t < targetTime) {
+      d.stepCar(0, genome, 0, t, rays, act);
+      t += DT;
+    }
+    return { alive: c.alive[0] === 1, maxProgress: c.maxProgress[0] };
+  };
+  const leaderGenome = new Float32Array(GENOME_SIZE);
+  for (let gen = 0; gen < 14; gen++) {
+    let hasLeader = false;
+    let prevTime = 0;
+    for (;;) {
+      const stats = sim.step();
+      if (stats) {
+        if (stats.bestLap === 0 && hasLeader && prevTime < 29) {
+          const r = replayTo(leaderGenome, prevTime + DT + 1e-6);
+          if (r.alive) {
+            // If cut off alive by endAt, the live leader must NOT have been past the prior frontier.
+            expect(r.maxProgress).toBeLessThanOrEqual(prevFrontier + 1e-3);
+          }
+        }
+        prevFrontier = Math.max(prevFrontier, stats.bestProgress * track.length);
+        break;
+      }
+      const snap = sim.snapshot();
+      prevTime = snap.time;
+      if (snap.leader >= 0) {
+        sim.inspect(snap.leader);
+        leaderGenome.set(sim.snapshot().detail!.genome);
+        hasLeader = true;
+      }
+    }
+  }
+});
+
 test('post-first-lap grace keeps the generation open until 1.25x firstLap for slower finishers', () => {
   const oval = PRESETS.find((p) => p.id === 'oval')!.track;
   const sim = createSimulation(oval, { population: 600, seed: 1 });

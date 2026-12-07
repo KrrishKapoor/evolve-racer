@@ -1,5 +1,5 @@
 import {
-  CAR_WIDTH, DT, GENOME_SIZE, NET_LAYERS, NEURON_COUNT, RAY_COUNT,
+  CAR_WIDTH, DT, GENOME_SIZE, NET_LAYERS, NEURON_COUNT, normalizePopulation, RAY_COUNT,
   type CarDetail, type CarStatus, type GenerationStats, type SimOptions, type Simulation, type Snapshot, type Track,
 } from './types';
 import { createRng } from './rng';
@@ -101,11 +101,6 @@ function spawn(c: Cars, track: Track): void {
 /** Squared distance from (x, y) to centreline segment s, and the projection t (0..1) along it. */
 function makeTrackHelpers(track: Track) {
   const { n, cx, cy } = track;
-  const segLen = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    segLen[i] = Math.hypot(cx[j] - cx[i], cy[j] - cy[i]);
-  }
   let projT = 0;
   const dist2 = (x: number, y: number, s: number): number => {
     const j = s + 1 === n ? 0 : s + 1;
@@ -118,7 +113,7 @@ function makeTrackHelpers(track: Track) {
     const dx = ax + ex * t - x, dy = ay + ey * t - y;
     return dx * dx + dy * dy;
   };
-  return { segLen, dist2, getT: () => projT };
+  return { dist2, getT: () => projT };
 }
 
 export interface Driver {
@@ -180,6 +175,13 @@ export function createDriver(track: Track, count: number): Driver {
     const nextCum = track.cum[s + 1];
     const p = lap * L + track.cum[s] + (nextCum - track.cum[s]) * t;
     const now = time + DT;
+    if (d > limit2 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(a)) {
+      // Wall collision takes precedence: do not award a lap completion or post-impact progress.
+      c.alive[i] = 0;
+      c.deadReason[i] = 1;
+      c.progress[i] = p;
+      return;
+    }
     if (p > c.maxProgress[i]) {
       if (c.lapTime[i] === 0 && p >= L) {
         // Interpolate the crossing within this step.
@@ -190,11 +192,8 @@ export function createDriver(track: Track, count: number): Driver {
       c.maxProgress[i] = p;
     }
     c.progress[i] = p;
-    if (p > c.markProgress[i] + STALL_GAIN) { c.markProgress[i] = p; c.markTime[i] = now; }
-    if (d > limit2) {
-      c.alive[i] = 0;
-      c.deadReason[i] = 1;
-    } else if (p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME) {
+    if (p >= c.markProgress[i] + STALL_GAIN) { c.markProgress[i] = p; c.markTime[i] = now; }
+    if (p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME) {
       c.alive[i] = 0;
       c.deadReason[i] = 2;
     }
@@ -221,7 +220,7 @@ function recordLine(track: Track, genome: Float32Array, gOff: number, maxTime: n
 }
 
 export function createSimulation(track: Track, opts: SimOptions): Simulation {
-  const pop = Math.max(2, opts.population | 0);
+  const pop = normalizePopulation(opts.population);
   const rng: Rng = createRng(opts.seed);
   const driver = createDriver(track, pop);
   const cars = driver.cars;
@@ -248,8 +247,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   let bestLapEver = 0;
   let bestLine: Float32Array = new Float32Array(0);
   let bestFitnessEver = -Infinity;
+  let stagnantBaseline = -Infinity;
   let bestProgressEver = 0;
-  let genBestProgress = 0;
   let stagnantGens = 0;
 
   let inspected = -1;
@@ -286,8 +285,12 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     order.sort((a, b) => fitness[b] - fitness[a] || a - b);
     const champ = order[0];
     const bestFitness = fitness[champ];
-    if (bestFitness > bestFitnessEver + 1e-6) stagnantGens = 0;
-    else if (bestFitnessEver > -Infinity) stagnantGens++;
+    if (stagnantBaseline === -Infinity || bestFitness > stagnantBaseline + 1e-6) {
+      stagnantBaseline = bestFitness;
+      stagnantGens = 0;
+    } else {
+      stagnantGens++;
+    }
     if (cars.maxProgress[champ] > bestProgressEver) bestProgressEver = cars.maxProgress[champ];
     if (bestLap > 0 && (bestLapEver === 0 || bestLap < bestLapEver)) bestLapEver = bestLap;
     if (bestFitness > bestFitnessEver || bestLine.length === 0) {
@@ -325,54 +328,58 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
       } else {
         next.set(genomes.subarray(a * GENOME_SIZE, (a + 1) * GENOME_SIZE), off);
       }
-      mutate(next, off, rng, MUTATION_RATE, offspringSigma(i - elites, bredCount, lapping));
+      mutate(next, off, rng, MUTATION_RATE, offspringSigma(i - elites, bredCount, lapping, generation));
     }
     for (let i = bredEnd; i < pop; i++) randomGenome(rng, next, i * GENOME_SIZE);
     const tmp = genomes; genomes = next; next = tmp;
-    if (inspected >= 0) detail.genome = genomes.subarray(inspected * GENOME_SIZE, (inspected + 1) * GENOME_SIZE);
 
     generation++;
     time = 0;
     alive = pop;
     firstLap = 0;
     endAt = 0;
-    genBestProgress = 0;
     spawn(cars, track);
+    refreshInspected();
     return stats;
   }
 
   function step(): GenerationStats | null {
     let count = 0;
-    let advancedFrontier = false;
+    let liveLeaderMax = -Infinity;
+    let liveLeaderAdvanced = false;
+    let tickFirstLap = 0;
     for (let i = 0; i < pop; i++) {
       if (!cars.alive[i]) {
         if (cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / FADE_TIME);
         continue;
       }
-      const isDetail = i === inspected;
-      driver.stepCar(i, genomes, i * GENOME_SIZE, time, isDetail ? detailRays : rays, isDetail ? detailAct : act);
+      const prevMax = cars.maxProgress[i];
+      driver.stepCar(i, genomes, i * GENOME_SIZE, time, rays, act);
       const p = cars.maxProgress[i];
       if (cars.alive[i]) {
         count++;
-        if (p > genBestProgress) {
-          genBestProgress = p;
-          if (p > bestProgressEver) advancedFrontier = true;
+        if (p > liveLeaderMax || (p === liveLeaderMax && p > prevMax)) {
+          liveLeaderMax = p;
+          liveLeaderAdvanced = p > prevMax;
         }
       } else {
-        if (p > genBestProgress) genBestProgress = p;
         cars.fade[i] = 1 - DT / FADE_TIME; // so fade < 1 exactly when crashed
       }
-      if (firstLap === 0 && cars.lapTime[i] > 0) firstLap = cars.lapTime[i];
+      const lt = cars.lapTime[i];
+      if (firstLap === 0 && lt > 0 && (tickFirstLap === 0 || lt < tickFirstLap)) tickFirstLap = lt;
     }
+    if (firstLap === 0 && tickFirstLap > 0) firstLap = tickFirstLap;
     time += DT;
     alive = count;
     if (count === 0 || time >= timeCap || (firstLap > 0 && time > firstLap * LAP_GRACE)) return endGeneration();
+    const advancedFrontier = liveLeaderAdvanced && liveLeaderMax > bestProgressEver;
     if (firstLap === 0 && count < few) {
       if (endAt === 0) endAt = Math.max(time + FEW_GRACE, exploreUntil);
-      // Keep extending the straggler cutoff while the leader is actively pushing past the frontier.
+      // Keep extending the straggler cutoff while the live leader is actively pushing past the prior frontier.
       if (advancedFrontier) endAt = Math.max(endAt, time + FEW_GRACE);
       if (time >= endAt && !nearLap()) return endGeneration();
     }
+    refreshInspected();
     return null;
   }
 
@@ -409,16 +416,19 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     return snap;
   }
 
-  function inspect(index: number): void {
-    inspected = index >= 0 && index < pop ? index | 0 : -1;
+  function refreshInspected(): void {
     if (inspected < 0) return;
     detail.genome = genomes.subarray(inspected * GENOME_SIZE, (inspected + 1) * GENOME_SIZE);
-    // Fill rays and activations now so a paused sim still shows something real.
     const x = cars.x[inspected], y = cars.y[inspected], a = cars.angle[inspected];
     inspectCast(x, y, a, detailRays);
     inspectInputs.set(detailRays);
-    inspectInputs[RAY_COUNT] = cars.speed[inspected] / TOP_SPEED;
+    inspectInputs[RAY_COUNT] = cars.alive[inspected] === 1 ? cars.speed[inspected] / TOP_SPEED : 0;
     forward(genomes, inspected * GENOME_SIZE, inspectInputs, detailAct);
+  }
+
+  function inspect(index: number): void {
+    inspected = index >= 0 && index < pop ? index | 0 : -1;
+    refreshInspected();
   }
   const inspectCast = createRaycaster(track);
   const inspectInputs = new Float32Array(NET_LAYERS[0]);

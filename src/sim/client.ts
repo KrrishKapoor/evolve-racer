@@ -1,4 +1,4 @@
-import { GENOME_SIZE, NEURON_COUNT, RAY_COUNT, type GenerationStats, type SimClient, type SimSpeed, type Snapshot, type Track } from './types';
+import { GENOME_SIZE, NEURON_COUNT, normalizePopulation, RAY_COUNT, type GenerationStats, type SimClient, type SimSpeed, type Snapshot, type Track } from './types';
 import { frameLength, type FromWorker, type ToWorker } from './protocol';
 
 /**
@@ -10,7 +10,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   const listeners = new Set<(s: GenerationStats) => void>();
   let track = opts.track;
-  let population = opts.population;
+  let population = normalizePopulation(opts.population);
   let seed = opts.seed;
   let epoch = 0;
   let latest: Snapshot | null = null;
@@ -60,7 +60,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
   return {
     get latest() { return latest; },
     setTrack(t, nextSeed) { track = t; if (nextSeed !== undefined) seed = nextSeed; reset(); },
-    setPopulation(p, nextSeed) { population = p; if (nextSeed !== undefined) seed = nextSeed; reset(); },
+    setPopulation(p, nextSeed) { population = normalizePopulation(p); if (nextSeed !== undefined) seed = nextSeed; reset(); },
     setSpeed(s: SimSpeed) { send({ type: 'speed', speed: s }); },
     inspect(index) { send({ type: 'inspect', index }); },
     tick() {

@@ -59,3 +59,14 @@ test('HUD receives warmup stats, while stale stats after reset are discarded', (
   sim.tick();
   expect(sent).toHaveLength(messages);
 });
+
+test('non-finite or tiny populations normalize safely without throwing on tick', () => {
+  const { sim, sent } = client();
+  sim.setPopulation(-100);
+  expect(sent[sent.length - 1]).toMatchObject({ type: 'reset', population: 2 });
+  expect(() => sim.tick()).not.toThrow();
+  sim.setPopulation(Infinity);
+  expect(sent[sent.length - 1]).toMatchObject({ type: 'reset', population: 2 });
+  expect(() => sim.tick()).not.toThrow();
+  sim.destroy();
+});

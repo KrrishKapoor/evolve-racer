@@ -115,6 +115,11 @@ export interface SimOptions {
   seed: number;
 }
 
+/** Shared population normalisation for both Simulation and SimClient buffer sizing. */
+export function normalizePopulation(population: number): number {
+  return Number.isFinite(population) ? Math.max(2, Math.floor(population)) : 2;
+}
+
 /** Synchronous, deterministic simulation. No DOM. Same track + options => same history. */
 export interface Simulation {
   readonly track: Track;

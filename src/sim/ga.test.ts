@@ -74,4 +74,10 @@ test('immigrantCount injects 2%-5% fresh genomes only after stagnation threshold
   expect(count).toBeLessThanOrEqual(Math.ceil(980 * 0.05));
   expect(immigrantCount(10, STAGNATION_GENS)).toBeGreaterThanOrEqual(1);
   expect(immigrantCount(0, STAGNATION_GENS)).toBe(0);
+  // Population 2 (nonElites = 1) alternates rescue with breeding and alternates mutation tiers.
+  expect(immigrantCount(1, STAGNATION_GENS)).toBe(1);
+  expect(immigrantCount(1, STAGNATION_GENS + 1)).toBe(0);
+  expect(immigrantCount(1, STAGNATION_GENS + 2)).toBe(1);
+  expect(offspringSigma(0, 1, true, 2)).toBe(FINE_MUTATION_SIGMA);
+  expect(offspringSigma(0, 1, true, 3)).toBe(MUTATION_SIGMA);
 });
