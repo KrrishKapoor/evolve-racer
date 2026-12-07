@@ -82,7 +82,11 @@ export function mountGenetics(fig: HTMLElement): void {
     if (phase === 0) reseed();
     if (phase === 1) pick();
     if (phase === 3) mutate(child, 0, rng, 0.06, 0.6);
-    stepEls.forEach((s, i) => s.classList.toggle('is-on', i === phase));
+    stepEls.forEach((s, i) => {
+      s.classList.toggle('is-on', i === phase);
+      if (i === phase) s.setAttribute('aria-current', 'step');
+      else s.removeAttribute('aria-current');
+    });
     caption.textContent = CAPTIONS[phase];
   };
   reseed();
@@ -91,6 +95,7 @@ export function mountGenetics(fig: HTMLElement): void {
 
   step.addEventListener('click', () => {
     auto = false;
+    caption.setAttribute('aria-live', 'polite');
     advance();
   });
 

@@ -38,11 +38,51 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
         last[i] = v;
         fills[i].style.transform = `scaleY(${v})`;
         nums[i].textContent = v.toFixed(2);
+        if (onDrag) cols[i].setAttribute('aria-valuenow', String(Math.round(v * 100)));
       }
     },
   };
   if (onDrag) {
     root.classList.add('is-draggable', 'xs-touch');
+    let keyVal = 0.5;
+    const release = () => {
+      const i = bars.dragging;
+      if (i < 0) return;
+      cols[i].classList.remove('is-active');
+      (bars as { dragging: number }).dragging = -1;
+      onDrag(-1, 0);
+    };
+    cols.forEach((col, i) => {
+      col.tabIndex = 0;
+      col.setAttribute('role', 'slider');
+      col.setAttribute('aria-label', `${labels[i]} input`);
+      col.setAttribute('aria-valuemin', '0');
+      col.setAttribute('aria-valuemax', '100');
+      col.setAttribute('aria-valuenow', '100');
+      col.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'Delete') {
+          if (bars.dragging === i) { e.preventDefault(); release(); }
+          return;
+        }
+        const cur = bars.dragging === i ? keyVal : (last[i] >= 0 ? last[i] : 0.5);
+        let next = cur;
+        const step = e.shiftKey ? 0.15 : 0.05;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') next += step;
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') next -= step;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = 1;
+        else return;
+        e.preventDefault();
+        keyVal = Math.max(0, Math.min(1, next));
+        if (bars.dragging >= 0 && bars.dragging !== i) cols[bars.dragging].classList.remove('is-active');
+        (bars as { dragging: number }).dragging = i;
+        col.classList.add('is-active');
+        onDrag(i, keyVal);
+      });
+      col.addEventListener('blur', () => {
+        if (bars.dragging === i) release();
+      });
+    });
     const valueAt = (i: number, clientY: number) => {
       const r = cols[i].querySelector('.xs-bar-track')!.getBoundingClientRect();
       return Math.max(0, Math.min(1, (r.bottom - clientY) / r.height));
@@ -52,6 +92,7 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
       const i = cols.indexOf(col as HTMLElement);
       if (i < 0) return;
       capture(root, e.pointerId);
+      if (bars.dragging >= 0 && bars.dragging !== i) cols[bars.dragging].classList.remove('is-active');
       (bars as { dragging: number }).dragging = i;
       cols[i].classList.add('is-active');
       onDrag(i, valueAt(i, e.clientY));
@@ -60,15 +101,8 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
       const i = bars.dragging;
       if (i >= 0) onDrag(i, valueAt(i, e.clientY));
     });
-    const end = () => {
-      const i = bars.dragging;
-      if (i < 0) return;
-      cols[i].classList.remove('is-active');
-      (bars as { dragging: number }).dragging = -1;
-      onDrag(-1, 0);
-    };
-    root.addEventListener('pointerup', end);
-    root.addEventListener('pointercancel', end);
+    root.addEventListener('pointerup', release);
+    root.addEventListener('pointercancel', release);
   }
   return bars;
 }
