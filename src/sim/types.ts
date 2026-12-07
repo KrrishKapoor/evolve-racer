@@ -53,10 +53,14 @@ export interface Track {
   readonly startAngle: number;
 }
 
+/** Live or terminal status of a car. */
+export type CarStatus = 'driving' | 'crashed' | 'stalled';
+
 /** Live view of one inspected car. */
 export interface CarDetail {
   index: number;
   alive: boolean;
+  status: CarStatus;
   x: number;
   y: number;
   angle: number;

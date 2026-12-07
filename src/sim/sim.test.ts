@@ -195,6 +195,28 @@ test('rolling pace check keeps cautious cornering drivers alive while still cull
   expect(cautious.maxProgress).toBeGreaterThan(200);
 });
 
+test('inspected car reports distinct driving, crashed, and stalled statuses', () => {
+  const sim = createSimulation(track, { population: 200, seed: 3 });
+  sim.inspect(0);
+  expect(sim.snapshot().detail!.status).toBe('driving');
+  let sawCrashed = false, sawStalled = false;
+  for (let s = 0; s < 240 && !(sawCrashed && sawStalled); s++) {
+    if (sim.step()) break;
+    if (s % 10 !== 0) continue;
+    const snap = sim.snapshot();
+    for (let i = 0; i < snap.count; i++) {
+      if (snap.fade[i] >= 1) continue;
+      sim.inspect(i);
+      const st = sim.snapshot().detail!.status;
+      if (st === 'crashed') sawCrashed = true;
+      if (st === 'stalled') sawStalled = true;
+      if (sawCrashed && sawStalled) break;
+    }
+  }
+  expect(sawCrashed).toBe(true);
+  expect(sawStalled).toBe(true);
+});
+
 test('post-first-lap grace keeps the generation open until 1.25x firstLap for slower finishers', () => {
   const oval = PRESETS.find((p) => p.id === 'oval')!.track;
   const sim = createSimulation(oval, { population: 600, seed: 1 });

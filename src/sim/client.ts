@@ -39,7 +39,8 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
     if (m.detailIndex >= 0) {
       const o = 4 * n;
       detail = {
-        index: m.detailIndex, alive: m.detailAlive, x: m.detailX, y: m.detailY, angle: m.detailAngle, speed: m.detailSpeed,
+        index: m.detailIndex, alive: m.detailAlive, status: m.detailStatus,
+        x: m.detailX, y: m.detailY, angle: m.detailAngle, speed: m.detailSpeed,
         rays: b.subarray(o, o + RAY_COUNT),
         activations: b.subarray(o + RAY_COUNT, o + RAY_COUNT + NEURON_COUNT),
         genome: b.subarray(o + RAY_COUNT + NEURON_COUNT, o + RAY_COUNT + NEURON_COUNT + GENOME_SIZE),

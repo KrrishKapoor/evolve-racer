@@ -62,7 +62,14 @@ export function mountHero(root: HTMLElement): void {
   cancel.type = 'button';
   hint.append(hintText, cancel);
   const toast = h('div', 'stage-toast');
-  box.append(canvas, hint, toast);
+  const tip = h(
+    'div',
+    'stage-tip',
+    matchMedia('(pointer: coarse)').matches
+      ? 'Tap any car to inspect its network'
+      : 'Click any car to inspect its network',
+  );
+  box.append(canvas, hint, tip, toast);
   const inspectorEl = h('div', 'stage-inspector');
   inspectorEl.hidden = true;
   stage.append(box, inspectorEl);
@@ -78,6 +85,7 @@ export function mountHero(root: HTMLElement): void {
   let visible = true;
   let inspected = -1;
   let inspectedGen = -1;
+  let hasInspected = false;
   let drawing = false;
   let stroke: number[] = [];
   let bestLine: Float32Array | null = null;
@@ -106,9 +114,14 @@ export function mountHero(root: HTMLElement): void {
     onPopulation(p) { population = p; client.setPopulation(p); restartUi(); },
   });
 
+  function updateTip(): void {
+    tip.hidden = hasInspected || drawing || speed === 'max';
+  }
+
   function applySpeed(): void {
     client.setSpeed(playing && visible ? speed : 0);
     box.classList.toggle('is-max', speed === 'max');
+    updateTip();
   }
 
   // On wide screens the inspector floats over the right of the stage; the circuit slides left to clear it.
@@ -268,6 +281,8 @@ export function mountHero(root: HTMLElement): void {
     if (i < 0) { clearInspect(); return; }
     inspected = i;
     inspectedGen = snap.generation;
+    hasInspected = true;
+    updateTip();
     client.inspect(i);
     inspectorEl.hidden = false;
     setInset();
@@ -313,6 +328,7 @@ export function mountHero(root: HTMLElement): void {
     stroke = [];
     box.classList.toggle('is-drawing', on);
     hint.hidden = !on;
+    updateTip();
     drawBtn.setAttribute('aria-pressed', String(on));
     toast.classList.remove('is-on');
     if (on) {

@@ -1,6 +1,6 @@
 import {
   CAR_WIDTH, DT, GENOME_SIZE, NET_LAYERS, NEURON_COUNT, RAY_COUNT,
-  type CarDetail, type GenerationStats, type SimOptions, type Simulation, type Snapshot, type Track,
+  type CarDetail, type CarStatus, type GenerationStats, type SimOptions, type Simulation, type Snapshot, type Track,
 } from './types';
 import { createRng } from './rng';
 import { forward, randomGenome } from './nn';
@@ -48,6 +48,8 @@ interface Cars {
   angle: Float32Array;
   speed: Float32Array;
   alive: Uint8Array;
+  /** 0 = alive, 1 = crashed into wall, 2 = stalled or reversed. */
+  deadReason: Uint8Array;
   fade: Float32Array;
   seg: Int32Array; // nearest centreline segment
   lap: Int32Array; // wrap count of seg
@@ -66,6 +68,7 @@ function createCars(count: number): Cars {
     angle: new Float32Array(count),
     speed: new Float32Array(count),
     alive: new Uint8Array(count),
+    deadReason: new Uint8Array(count),
     fade: new Float32Array(count),
     seg: new Int32Array(count),
     lap: new Int32Array(count),
@@ -84,6 +87,7 @@ function spawn(c: Cars, track: Track): void {
     c.angle[i] = track.startAngle;
     c.speed[i] = 0;
     c.alive[i] = 1;
+    c.deadReason[i] = 0;
     c.fade[i] = 1;
     c.seg[i] = 0;
     c.lap[i] = 0;
@@ -188,7 +192,13 @@ export function createDriver(track: Track, count: number): Driver {
     }
     c.progress[i] = p;
     if (p > c.markProgress[i] + STALL_GAIN) { c.markProgress[i] = p; c.markTime[i] = now; }
-    if (d > limit2 || p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME) c.alive[i] = 0;
+    if (d > limit2) {
+      c.alive[i] = 0;
+      c.deadReason[i] = 1;
+    } else if (p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME) {
+      c.alive[i] = 0;
+      c.deadReason[i] = 2;
+    }
   };
   return { cars, stepCar };
 }
@@ -247,7 +257,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   const detailRays = new Float32Array(RAY_COUNT);
   const detailAct = new Float32Array(NEURON_COUNT);
   const detail: CarDetail = {
-    index: -1, alive: false, x: 0, y: 0, angle: 0, speed: 0,
+    index: -1, alive: false, status: 'driving', x: 0, y: 0, angle: 0, speed: 0,
     rays: detailRays, activations: detailAct, genome: genomes.subarray(0, GENOME_SIZE),
   };
   const snap: Snapshot = {
@@ -372,6 +382,11 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     return false;
   }
 
+  function statusOf(i: number): CarStatus {
+    if (cars.alive[i] === 1) return 'driving';
+    return cars.deadReason[i] === 2 ? 'stalled' : 'crashed';
+  }
+
   function snapshot(): Snapshot {
     let leader = -1, best = -Infinity;
     for (let i = 0; i < pop; i++) {
@@ -385,6 +400,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     if (inspected >= 0) {
       detail.index = inspected;
       detail.alive = cars.alive[inspected] === 1;
+      detail.status = statusOf(inspected);
       detail.x = cars.x[inspected];
       detail.y = cars.y[inspected];
       detail.angle = cars.angle[inspected];

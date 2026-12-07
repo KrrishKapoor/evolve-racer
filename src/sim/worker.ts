@@ -56,7 +56,7 @@ function frame(buf: Float32Array): void {
   const msg: FrameMessage = {
     type: 'frame', epoch,
     generation: s.generation, time: s.time, count: n, alive: s.alive, leader: s.leader, bestLap: s.bestLap,
-    detailIndex: d ? d.index : -1, detailAlive: d ? d.alive : false,
+    detailIndex: d ? d.index : -1, detailAlive: d ? d.alive : false, detailStatus: d ? d.status : 'driving',
     detailX: d ? d.x : 0, detailY: d ? d.y : 0, detailAngle: d ? d.angle : 0, detailSpeed: d ? d.speed : 0,
     buf,
   };
