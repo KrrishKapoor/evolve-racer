@@ -167,6 +167,12 @@ button {
   color: var(--ink-3);
 }
 
+.footer-links {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
