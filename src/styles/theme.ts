@@ -112,3 +112,22 @@ export function onTokens(cb: () => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
 }
+
+/**
+ * Wraps a canvas resize handler so it runs only once the stylesheet applies. Unstyled, a canvas's
+ * layout size follows its own backing size, so sizing it from its rect feeds back and doubles it on
+ * every resize callback at 2x DPR (until WebKit refuses the allocation). A call skipped before the
+ * stylesheet arrives runs once when it does.
+ */
+export function styledResize(fn: () => void): () => void {
+  let off: (() => void) | null = null;
+  const settle = () => {
+    off?.();
+    off = null;
+    fn();
+  };
+  return () => {
+    if (stylesApplied()) settle();
+    else off ??= onTokens(() => { if (stylesApplied()) settle(); });
+  };
+}

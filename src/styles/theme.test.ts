@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { DARK, LIGHT, stylesApplied, tokenReader } from './theme';
+import { DARK, LIGHT, styledResize, stylesApplied, tokenReader } from './theme';
 
 // Vitest does not hand CSS to tests, so read the file directly (no @types/node in this project).
 type Fs = { readFileSync(path: URL, enc: 'utf8'): string };
@@ -55,4 +55,26 @@ test('applied stylesheet values win over fallbacks', () => {
   stubDom({ '--asphalt': ' #123456 ' });
   expect(stylesApplied()).toBe(true);
   expect(tokenReader()('--asphalt')).toBe('#123456');
+});
+
+test('styledResize defers sizing until the stylesheet applies, then runs once', () => {
+  const props: Record<string, string> = {};
+  stubDom(props);
+  vi.stubGlobal('window', { addEventListener: () => {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+  const frames: (() => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => { frames.push(f); return frames.length; });
+  vi.stubGlobal('document', { documentElement: { dataset: {} }, querySelectorAll: () => [] });
+  let runs = 0;
+  const onResize = styledResize(() => { runs++; });
+  onResize();
+  onResize(); // unstyled: a feedback loop would call this every frame
+  expect(runs).toBe(0);
+  props['--asphalt'] = '#e4e4e8';
+  frames.splice(0).forEach((f) => f()); // the style poll notices and runs the deferred sizing once
+  expect(runs).toBe(1);
+  frames.splice(0).forEach((f) => f());
+  expect(runs).toBe(1);
+  onResize();
+  expect(runs).toBe(2);
 });

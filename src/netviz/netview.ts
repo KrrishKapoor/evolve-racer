@@ -1,5 +1,5 @@
 import { NET_LAYERS, NEURON_COUNT, GENOME_SIZE, RAY_COUNT, RAY_ANGLES } from '../sim/types';
-import { onTokens, tokenReader } from '../styles/theme';
+import { onTokens, styledResize, tokenReader } from '../styles/theme';
 
 export interface NetView {
   update(genome: Float32Array, activations: Float32Array): void;
@@ -402,11 +402,11 @@ export function createNetView(canvas: HTMLCanvasElement): NetView {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerleave', onLeave);
 
-  const ro = new ResizeObserver((entries) => {
-    const box = entries[entries.length - 1].contentRect;
-    layout(box.width, box.height);
+  const ro = new ResizeObserver(styledResize(() => {
+    const r = canvas.getBoundingClientRect(); // no border or padding: same as the content box
+    layout(r.width, r.height);
     draw();
-  });
+  }));
   ro.observe(canvas);
   const io = new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;

@@ -8,6 +8,7 @@ import { createSimClient } from '../sim/client';
 import { createHud } from './hud';
 import { drawLineLayer, drawTrackLayer, makeLayer } from './layers';
 import { onTheme, palette, readPalette } from './theme';
+import { styledResize } from '../styles/theme';
 import { applyView, fitView, toWorld } from './view';
 import './hero.css';
 
@@ -209,7 +210,7 @@ export function mountHero(root: HTMLElement): void {
   });
 
   // Size and visibility
-  new ResizeObserver(() => {
+  new ResizeObserver(styledResize(() => {
     const r = box.getBoundingClientRect();
     w = r.width; ht = r.height;
     canvas.width = Math.round(w * dpr);
@@ -217,7 +218,7 @@ export function mountHero(root: HTMLElement): void {
     insetTo = -1; setInset(); inset = insetTo; insetStart = -1; // snap, no animation on resize
     renderLayers();
     hud.redraw();
-  }).observe(box);
+  })).observe(box);
 
   let inView = true;
   const updateVisible = () => {

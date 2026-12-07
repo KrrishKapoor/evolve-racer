@@ -1,6 +1,6 @@
 // Shared plumbing for the section demos: crisp canvases, theme tokens, and a loop that only runs on screen.
 import type { Track } from '../sim/types';
-import { onTokens, tokenReader } from '../styles/theme';
+import { onTokens, styledResize, tokenReader } from '../styles/theme';
 
 export interface Tokens {
   bg: string; stage: string; ink: string; ink2: string; ink3: string; hairline: string;
@@ -48,7 +48,7 @@ export interface Surface {
 export function createSurface(canvas: HTMLCanvasElement, onResize?: () => void): Surface {
   const ctx = canvas.getContext('2d')!;
   const s: Surface = { canvas, ctx, w: 0, h: 0 };
-  const ro = new ResizeObserver(() => {
+  const ro = new ResizeObserver(styledResize(() => {
     const r = canvas.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     s.w = r.width;
@@ -57,7 +57,7 @@ export function createSurface(canvas: HTMLCanvasElement, onResize?: () => void):
     canvas.height = Math.max(1, Math.round(r.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     onResize?.();
-  });
+  }));
   ro.observe(canvas);
   return s;
 }
