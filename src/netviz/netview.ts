@@ -1,4 +1,5 @@
 import { NET_LAYERS, NEURON_COUNT, GENOME_SIZE, RAY_COUNT, RAY_ANGLES } from '../sim/types';
+import { onTokens, tokenReader } from '../styles/theme';
 
 export interface NetView {
   update(genome: Float32Array, activations: Float32Array): void;
@@ -66,8 +67,7 @@ interface Theme {
 }
 
 function readTheme(): Theme {
-  const s = getComputedStyle(document.documentElement);
-  const v = (k: string) => s.getPropertyValue(k).trim();
+  const v = tokenReader();
   return {
     accent: v('--accent'),
     cool: v('--cool'),
@@ -413,9 +413,7 @@ export function createNetView(canvas: HTMLCanvasElement): NetView {
     if (visible) schedule();
   });
   io.observe(canvas);
-  const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  mq.addEventListener('change', retheme);
-  window.addEventListener('themechange', retheme);
+  const offTokens = onTokens(retheme);
   // Inter may arrive after the first paint.
   document.fonts?.ready.then(() => !destroyed && draw());
 
@@ -439,8 +437,7 @@ export function createNetView(canvas: HTMLCanvasElement): NetView {
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       io.disconnect();
-      mq.removeEventListener('change', retheme);
-      window.removeEventListener('themechange', retheme);
+      offTokens();
     },
   };
 }

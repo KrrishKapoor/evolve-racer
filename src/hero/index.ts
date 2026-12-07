@@ -231,11 +231,9 @@ export function mountHero(root: HTMLElement): void {
   document.addEventListener('visibilitychange', updateVisible);
 
   onTheme(() => {
-    requestAnimationFrame(() => {
-      readPalette();
-      renderLayers();
-      hud.redraw();
-    });
+    readPalette();
+    renderLayers();
+    hud.redraw();
   });
   readPalette();
 

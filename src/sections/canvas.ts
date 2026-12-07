@@ -1,5 +1,6 @@
 // Shared plumbing for the section demos: crisp canvases, theme tokens, and a loop that only runs on screen.
 import type { Track } from '../sim/types';
+import { onTokens, tokenReader } from '../styles/theme';
 
 export interface Tokens {
   bg: string; stage: string; ink: string; ink2: string; ink3: string; hairline: string;
@@ -17,8 +18,8 @@ const NAMES: [keyof Tokens, string][] = [
 const themeListeners = new Set<() => void>();
 
 function readTokens(): void {
-  const cs = getComputedStyle(document.documentElement);
-  for (const [k, v] of NAMES) tokens[k] = cs.getPropertyValue(v).trim();
+  const read = tokenReader();
+  for (const [k, v] of NAMES) tokens[k] = read(v);
   themeListeners.forEach((f) => f());
 }
 let tokensReady = false;
@@ -26,8 +27,8 @@ export function getTokens(): Tokens {
   if (!tokensReady) {
     tokensReady = true;
     readTokens();
-    window.addEventListener('themechange', () => requestAnimationFrame(readTokens));
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTokens);
+    // Theme toggles, system scheme changes, and a stylesheet that applied after first paint.
+    onTokens(readTokens);
   }
   return tokens;
 }
