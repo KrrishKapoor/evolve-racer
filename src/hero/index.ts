@@ -44,6 +44,7 @@ export function mountHero(root: HTMLElement): void {
   presets.setAttribute('aria-label', 'Circuit');
   const drawBtn = h('button', 'text-btn draw-btn', 'Draw a track');
   drawBtn.type = 'button';
+  drawBtn.setAttribute('aria-pressed', 'false');
   const resetBtn = h('button', 'text-btn', 'Reset');
   resetBtn.type = 'button';
   resetBtn.setAttribute('aria-label', 'Reset evolution');
@@ -54,7 +55,8 @@ export function mountHero(root: HTMLElement): void {
   const stage = h('div', 'stage');
   const box = h('div', 'stage-box');
   const canvas = h('canvas', 'stage-canvas');
-  canvas.setAttribute('aria-label', 'Evolution running live. Click a car to inspect it.');
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Evolution running live. Click a car or press Enter to inspect the leader; use arrow keys to switch cars.');
   const hint = h('div', 'stage-hint');
   hint.hidden = true;
   const hintText = h('span', '', 'Draw one closed loop. Lift to build it.');
@@ -62,6 +64,8 @@ export function mountHero(root: HTMLElement): void {
   cancel.type = 'button';
   hint.append(hintText, cancel);
   const toast = h('div', 'stage-toast');
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
   const tip = h(
     'div',
     'stage-tip',
@@ -86,6 +90,11 @@ export function mountHero(root: HTMLElement): void {
   let inspected = -1;
   let inspectedGen = -1;
   let hasInspected = false;
+  try {
+    hasInspected = localStorage.getItem('inspected') === '1';
+  } catch {
+    // Private mode: dismissal remains for the current session only.
+  }
   let drawing = false;
   let stroke: number[] = [];
   let bestLine: Float32Array | null = null;
@@ -97,7 +106,7 @@ export function mountHero(root: HTMLElement): void {
   closeInspector.type = 'button';
   closeInspector.setAttribute('aria-label', 'Close car inspector');
   closeInspector.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
-  closeInspector.addEventListener('click', clearInspect);
+  closeInspector.addEventListener('click', () => clearInspect(true));
   inspectorEl.append(closeInspector);
   const view = { s: 1, ox: 0, oy: 0, rot: false };
   const trackLayer = makeLayer();
@@ -115,7 +124,10 @@ export function mountHero(root: HTMLElement): void {
   });
 
   function updateTip(): void {
-    tip.hidden = hasInspected || drawing || speed === 'max';
+    const nextHidden = hasInspected || drawing || speed === 'max';
+    if (tip.hidden === nextHidden) return;
+    tip.hidden = nextHidden;
+    renderLayers();
   }
 
   function applySpeed(): void {
@@ -146,7 +158,9 @@ export function mountHero(root: HTMLElement): void {
 
   function renderLayers(): void {
     if (!w || !ht) return;
-    fitView(view, track, w - inset, ht, w < 500 ? 12 : 28);
+    const pad = w < 500 ? 12 : 28;
+    const tipReserve = tip.hidden ? 0 : 28;
+    fitView(view, track, w - inset, ht, pad, tipReserve);
     drawTrackLayer(trackLayer, track, w, ht, dpr, view);
     drawLineLayer(lineLayer, bestLine, w, ht, dpr, view);
   }
@@ -225,12 +239,32 @@ export function mountHero(root: HTMLElement): void {
   readPalette();
 
   // Inspect
-  function clearInspect(): void {
+  function openInspect(index: number, snap: Snapshot): void {
+    const wasHidden = inspectorEl.hidden;
+    inspected = index;
+    inspectedGen = snap.generation;
+    if (!hasInspected) {
+      hasInspected = true;
+      try { localStorage.setItem('inspected', '1'); } catch { /* ignore private mode */ }
+      updateTip();
+    }
+    client.inspect(index);
+    inspectorEl.hidden = false;
+    setInset();
+    if (wasHidden && !wide.matches) {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => inspectorEl.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }));
+    }
+  }
+
+  function clearInspect(restoreFocus = false): void {
+    const hadFocus = inspectorEl.contains(document.activeElement);
     inspected = -1;
     client.inspect(-1);
     inspector.hide();
     inspectorEl.hidden = true;
     setInset();
+    if (restoreFocus || hadFocus) canvas.focus({ preventScroll: true });
   }
 
   function pick(snap: Snapshot, x: number, y: number, radius: number): number {
@@ -279,13 +313,33 @@ export function mountHero(root: HTMLElement): void {
     const i = heldPick ? downCar : pick(snap, x, y, 36 / view.s);
     downCar = -1;
     if (i < 0) { clearInspect(); return; }
-    inspected = i;
-    inspectedGen = snap.generation;
-    hasInspected = true;
-    updateTip();
-    client.inspect(i);
-    inspectorEl.hidden = false;
-    setInset();
+    openInspect(i, snap);
+  });
+
+  canvas.addEventListener('keydown', (e) => {
+    if (drawing || speed === 'max') return;
+    const snap = client.latest;
+    if (!snap || snap.count <= 0) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const target = snap.leader >= 0 ? snap.leader : 0;
+      openInspect(target, snap);
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      const start = inspected >= 0 ? inspected : (snap.leader >= 0 ? snap.leader : 0);
+      let next = (start + dir + snap.count) % snap.count;
+      // Prefer cycling across live cars when any remain alive.
+      if (snap.alive > 0) {
+        for (let step = 1; step <= snap.count; step++) {
+          const cand = (start + dir * step + snap.count * 2) % snap.count;
+          if (snap.fade[cand] >= 1) { next = cand; break; }
+        }
+      }
+      openInspect(next, snap);
+    }
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -306,7 +360,7 @@ export function mountHero(root: HTMLElement): void {
     const t = Math.min(maxX - minX, maxY - minY) * view.s >= 40 ? buildTrack(stroke) : null;
     stroke = [];
     if (!t) {
-      showToast('That loop crosses itself or is too small. Try a bigger, simpler shape.');
+      showToast('Draw a single closed loop without crossing itself, and make it a bit bigger.');
       return;
     }
     setDrawing(false);
@@ -343,7 +397,7 @@ export function mountHero(root: HTMLElement): void {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (drawing) setDrawing(false);
-    else clearInspect();
+    else if (inspected >= 0) clearInspect(true);
   });
 
   // Frame loop
@@ -370,7 +424,7 @@ export function mountHero(root: HTMLElement): void {
       dbg.bestLap = snap.bestLap;
       dbg.alive = snap.alive;
       dbg.population = snap.count;
-      if (inspected >= 0 && snap.detail) inspector.update(snap.detail);
+      if (inspected >= 0 && snap.detail && snap.detail.index === inspected) inspector.update(snap.detail);
     }
     stepInset(now);
     draw(snap, now);
@@ -459,7 +513,7 @@ export function mountHero(root: HTMLElement): void {
     }
 
     const d = snap.detail;
-    if (inspected >= 0 && d) {
+    if (inspected >= 0 && d && d.index === inspected) {
       const px = 1 / view.s;
       g.strokeStyle = palette.ink2;
       g.lineWidth = px;
