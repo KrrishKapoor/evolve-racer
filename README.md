@@ -29,11 +29,11 @@ The generated `dist/` folder is static and suitable for Cloudflare Pages: build 
 - Click a car or a faded wreck to inspect its sensor readings, weights and neuron activations. Close the panel with its close button, Escape, or empty track.
 - **Reset** restarts learning on the current circuit. Choosing a preset also restarts learning.
 - Scroll through four interactive demos: sensors, the network, genetic operators, and the emerging racing line.
-- Light is the default; the theme button remembers a dark-mode preference locally.
+- The theme follows your OS color scheme by default; the theme button toggles and remembers your choice locally.
 
 ## Implementation
 
-Vite, TypeScript and Canvas2D, with no UI framework. The hero simulation runs in a Web Worker using transferable frame buffers and typed arrays. Physics uses a fixed timestep and grip-limited steering; fitness rewards forward progress and then faster completed laps. The seeded random generator makes runs reproducible for the same track, population and seed. The hero uses seed 7.
+Vite, TypeScript and Canvas2D, with no UI framework. The hero simulation runs in a Web Worker using transferable frame buffers and typed arrays. Physics uses a fixed timestep and grip-limited steering; fitness rewards forward progress and then faster completed laps. The seeded random generator makes runs reproducible for any given track, population and seed. Initial page load uses seed 7 for reproducible warmup; clicking **Reset** starts a fresh seed.
 
 Each genome contains 140 weights and biases in an 8 → 8 → 6 → 2 network with tanh activations. Genomes start randomly; no driving policy or racing line is supplied. The best line is a replay of an evolved driver. Initial warmup runs real generations in the worker; resets and newly drawn tracks start from generation 1.
 
@@ -47,7 +47,7 @@ npm run build
 BENCH=1 SEED=7 GENS=18 POP=1000 npx vitest run src/sim/dev/bench.test.ts
 ```
 
-Unit and integration tests cover track geometry, ray casting, physics, network inference, genetic operators, deterministic evolution and lap improvement. The [independent QA report](artifacts/qa/REPORT.txt) records 161 browser checks at 1440×900, 390×844 and 844×390, including resize and first-paint regression checks at DPR 1 and 2, with screenshots and reproducible Playwright scripts under `artifacts/qa/`. QA used fresh GPT-6 Astra high delegates after Claude rejected the requested Opus run for its API rate limit.
+Unit and integration tests cover track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
 
 ## Prototype limits
 
