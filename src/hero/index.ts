@@ -100,7 +100,8 @@ export function mountHero(root: HTMLElement): void {
   let bestLine: Float32Array | null = null;
 
   let seed = INITIAL_SEED;
-  const client = createSimClient({ track, population, seed, warmup: 10 });
+  // No warmup: a fresh load shows generation 1 and no best line until a generation has really finished on screen.
+  const client = createSimClient({ track, population, seed });
   const inspector = createInspector(inspectorEl);
   const closeInspector = h('button', 'icon-btn inspector-close');
   closeInspector.type = 'button';

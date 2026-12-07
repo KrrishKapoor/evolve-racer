@@ -33,9 +33,9 @@ The generated `dist/` folder is static and suitable for Cloudflare Pages: build 
 
 ## Implementation
 
-Vite, TypeScript and Canvas2D, with no UI framework. The hero simulation runs in a Web Worker using transferable frame buffers and typed arrays. Physics uses a fixed timestep and grip-limited steering; fitness rewards forward progress and then faster completed laps. The seeded random generator makes runs reproducible for any given track, population and seed. Initial page load uses seed 7 for reproducible warmup; clicking **Reset** starts a fresh seed.
+Vite, TypeScript and Canvas2D, with no UI framework. The hero simulation runs in a Web Worker using transferable frame buffers and typed arrays. Physics uses a fixed timestep and grip-limited steering; fitness rewards forward progress and then faster completed laps. The seeded random generator makes runs reproducible for any given track, population and seed. Initial page load uses seed 7 so the first run is reproducible; clicking **Reset** starts a fresh seed.
 
-Each genome contains 140 weights and biases in an 8 → 8 → 6 → 2 network with tanh activations. Genomes start randomly; no driving policy or racing line is supplied. The best line is a replay of an evolved driver. Initial warmup runs real generations in the worker; resets and newly drawn tracks start from generation 1.
+Each genome contains 140 weights and biases in an 8 → 8 → 6 → 2 network with tanh activations. Genomes start randomly; no driving policy or racing line is supplied. The best line is a replay of an evolved driver. Every run, including the first page load, starts from generation 1 with no best line until a generation has finished; there is no hidden warmup.
 
 The hero pauses when off screen or the tab is hidden. Section demos animate only while visible and paint a still frame before first use. Decorative transitions respect reduced motion; the simulations remain interactive.
 
