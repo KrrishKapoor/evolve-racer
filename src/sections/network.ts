@@ -87,10 +87,15 @@ export function mountNetwork(fig: HTMLElement): void {
     ctx.clearRect(0, 0, w, h);
     drawTrack(ctx, track, view, tk);
     ctx.fillStyle = tk.car;
+    ctx.strokeStyle = tk.ink3;
+    ctx.lineWidth = 1;
     for (let i = 1; i < snap.count; i++) {
       if (snap.fade[i] <= 0) continue;
       ctx.globalAlpha = snap.fade[i] * 0.6;
-      ctx.fillRect(view.ox + snap.x[i] * view.scale - 1.5, view.oy + snap.y[i] * view.scale - 1.5, 3, 3);
+      const px = view.ox + snap.x[i] * view.scale, py = view.oy + snap.y[i] * view.scale;
+      // Stalled cars (stopped making progress) are hollow; crashed ones stay filled.
+      if (snap.reason[i] === 2) ctx.strokeRect(px - 1.5, py - 1.5, 3, 3);
+      else ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
     }
     ctx.globalAlpha = 1;
     const cx = view.ox + d.x * view.scale;

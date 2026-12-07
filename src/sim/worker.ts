@@ -44,9 +44,10 @@ function frame(buf: Float32Array): void {
   buf.set(s.y.subarray(0, n), n);
   buf.set(s.angle.subarray(0, n), 2 * n);
   buf.set(s.fade.subarray(0, n), 3 * n);
+  buf.set(s.reason.subarray(0, n), 4 * n);
   const d = s.detail;
   if (d) {
-    let o = 4 * n;
+    let o = 5 * n;
     buf.set(d.rays, o); o += d.rays.length;
     buf.set(d.activations, o); o += d.activations.length;
     buf.set(d.genome, o);

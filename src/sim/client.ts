@@ -37,7 +37,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
     const prev = latest;
     let detail: Snapshot['detail'] = null;
     if (m.detailIndex >= 0) {
-      const o = 4 * n;
+      const o = 5 * n;
       detail = {
         index: m.detailIndex, alive: m.detailAlive, status: m.detailStatus,
         x: m.detailX, y: m.detailY, angle: m.detailAngle, speed: m.detailSpeed,
@@ -48,7 +48,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
     }
     latest = {
       generation: m.generation, time: m.time, count: n, alive: m.alive,
-      x: b.subarray(0, n), y: b.subarray(n, 2 * n), angle: b.subarray(2 * n, 3 * n), fade: b.subarray(3 * n, 4 * n),
+      x: b.subarray(0, n), y: b.subarray(n, 2 * n), angle: b.subarray(2 * n, 3 * n), fade: b.subarray(3 * n, 4 * n), reason: b.subarray(4 * n, 5 * n),
       leader: m.leader, bestLap: m.bestLap, detail,
     };
     // The previous frame's buffer is free once `latest` moves on.

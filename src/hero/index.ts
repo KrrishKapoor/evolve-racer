@@ -487,31 +487,58 @@ export function mountHero(root: HTMLElement): void {
     g.closePath();
   }
 
+  // Out-of-race cars leave marks until the generation ends, so the track shows where the population fails.
+  // Crashed (hit a wall): filled, fading quickly to a faint smudge. Stalled (stopped making progress):
+  // a hollow grey outline that fades more slowly to a faint outline where the car gave up.
+  const STALLED = 2;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function drawCars(snap: Snapshot): void {
     // Below about 0.6 px per world unit cars would vanish; keep them at least a few pixels long.
     const grow = Math.max(1, 5 / (CAR_LENGTH * view.s));
+    const n = snap.count, fade = snap.fade, reason = snap.reason;
     g.fillStyle = palette.car;
-    // Wrecks stay as faint marks until the generation ends: the track shows where the population fails.
     g.globalAlpha = 0.16;
     g.beginPath();
-    for (let i = 0; i < snap.count; i++) {
-      if (snap.fade[i] <= 0) carPath(snap, i, grow);
+    for (let i = 0; i < n; i++) {
+      if (fade[i] <= 0 && reason[i] !== STALLED) carPath(snap, i, grow);
     }
     g.fill();
     for (let b = 0; b < FADE_BUCKETS; b++) {
       g.globalAlpha = 0.16 + (b + 0.5) / FADE_BUCKETS * 0.44;
       g.beginPath();
-      for (let i = 0; i < snap.count; i++) {
-        const f = snap.fade[i];
-        if (f <= 0 || f >= 1 || Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS)) !== b) continue;
+      for (let i = 0; i < n; i++) {
+        const f = fade[i];
+        if (f <= 0 || f >= 1 || reason[i] === STALLED || Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS)) !== b) continue;
         carPath(snap, i, grow);
       }
       g.fill();
     }
+
+    // Stalled outlines. With reduced motion they skip the fade and show the resting mark at once.
+    g.strokeStyle = palette.ink3;
+    g.lineWidth = 1.25 / view.s;
+    g.lineJoin = 'round';
+    const still = reducedMotion.matches;
+    for (let b = -1; b < FADE_BUCKETS; b++) {
+      g.globalAlpha = b < 0 ? 0.4 : 0.4 + (b + 0.5) / FADE_BUCKETS * 0.6;
+      g.beginPath();
+      let any = false;
+      for (let i = 0; i < n; i++) {
+        if (reason[i] !== STALLED) continue;
+        const f = still ? 0 : fade[i];
+        const bucket = f <= 0 ? -1 : Math.min(FADE_BUCKETS - 1, Math.floor(f * FADE_BUCKETS));
+        if (bucket !== b) continue;
+        carPath(snap, i, grow);
+        any = true;
+      }
+      if (any) g.stroke();
+    }
+
     g.globalAlpha = 1;
+    g.fillStyle = palette.car;
     g.beginPath();
-    for (let i = 0; i < snap.count; i++) {
-      if (snap.fade[i] >= 1 && i !== snap.leader) carPath(snap, i, grow);
+    for (let i = 0; i < n; i++) {
+      if (fade[i] >= 1 && i !== snap.leader) carPath(snap, i, grow);
     }
     g.fill();
 

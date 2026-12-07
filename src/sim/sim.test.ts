@@ -474,3 +474,31 @@ test('evolved line beats the best possible centreline lap (Oval, 600 cars)', asy
   expect(last.bestLapEver).toBeGreaterThan(0);
   expect(last.bestLapEver).toBeLessThan(centrelineLapTime(oval));
 }, 120000);
+
+test('stalled cars are marked as such and fade more slowly than crashed ones', () => {
+  const sim = createSimulation(track, { population: 300, seed: 3 });
+  let stalled = -1, crashed = -1;
+  for (let n = 0; n < 20000 && (stalled < 0 || crashed < 0); n++) {
+    if (sim.step()) { stalled = crashed = -1; continue; }
+    const snap = sim.snapshot();
+    for (let i = 0; i < snap.count; i++) {
+      // Just went out this step.
+      if (snap.fade[i] < 1 && snap.fade[i] > 0.95) {
+        if (snap.reason[i] === 2 && stalled < 0) stalled = i;
+        if (snap.reason[i] === 1 && crashed < 0) crashed = i;
+      }
+    }
+  }
+  expect(stalled).toBeGreaterThanOrEqual(0);
+  expect(crashed).toBeGreaterThanOrEqual(0);
+  // Crashed cars fade in 0.5 s, stalled ones in 1.2 s: after 0.6 s only the stalled mark is still fading.
+  const start = sim.snapshot();
+  const fs0 = start.fade[stalled];
+  for (let k = 0; k < Math.round(0.6 / DT); k++) if (sim.step()) return; // generation ended first: nothing more to check
+  const snap = sim.snapshot();
+  expect(snap.reason[stalled]).toBe(2);
+  expect(snap.fade[stalled]).toBeGreaterThan(0);
+  expect(snap.fade[stalled]).toBeLessThan(fs0);
+  expect(snap.reason[crashed]).toBe(1);
+  expect(snap.fade[crashed]).toBe(0);
+});

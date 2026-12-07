@@ -35,6 +35,8 @@ const NEAR_LAP = 0.9;
 const BACKWARD = 30; // units behind best progress => dead
 const FINISHED = 3; // deadReason for a car parked after completing its lap
 const FADE_TIME = 0.5;
+// Stalled cars fade more slowly than crashed ones, so the two read differently on screen.
+const STALL_FADE_TIME = 1.2;
 const LINE_EVERY = 4; // steps between best-line samples
 
 const ELITE_FRACTION = 0.02;
@@ -264,7 +266,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
   };
   const snap: Snapshot = {
     generation: 1, time: 0, count: pop, alive: pop,
-    x: cars.x, y: cars.y, angle: cars.angle, fade: cars.fade,
+    x: cars.x, y: cars.y, angle: cars.angle, fade: cars.fade, reason: cars.deadReason,
     leader: -1, bestLap: 0, detail: null,
   };
 
@@ -356,7 +358,8 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     let tickFirstLap = 0;
     for (let i = 0; i < pop; i++) {
       if (!cars.alive[i]) {
-        if (cars.deadReason[i] !== FINISHED && cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / FADE_TIME);
+        const r = cars.deadReason[i];
+        if (r !== FINISHED && cars.fade[i] > 0) cars.fade[i] = Math.max(0, cars.fade[i] - DT / (r === 2 ? STALL_FADE_TIME : FADE_TIME));
         continue;
       }
       const prevMax = cars.maxProgress[i];
@@ -376,7 +379,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
           liveLeaderAdvanced = p > prevMax;
         }
       } else {
-        cars.fade[i] = 1 - DT / FADE_TIME; // so fade < 1 exactly when crashed
+        cars.fade[i] = 1 - DT / (cars.deadReason[i] === 2 ? STALL_FADE_TIME : FADE_TIME); // so fade < 1 exactly when out
       }
       if (cars.deadReason[i] === FINISHED && (firstFinisher < 0 || cars.lapTime[i] < cars.lapTime[firstFinisher])) firstFinisher = i;
       const lt = cars.lapTime[i];

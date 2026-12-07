@@ -1,7 +1,7 @@
 import { GENOME_SIZE, NEURON_COUNT, RAY_COUNT, type CarStatus, type GenerationStats, type SimSpeed, type Track } from './types';
 
-/** Frame buffer layout: x, y, angle, fade (count each), then detail rays, activations, genome. */
-export const frameLength = (count: number) => count * 4 + RAY_COUNT + NEURON_COUNT + GENOME_SIZE;
+/** Frame buffer layout: x, y, angle, fade, reason (count each), then detail rays, activations, genome. */
+export const frameLength = (count: number) => count * 5 + RAY_COUNT + NEURON_COUNT + GENOME_SIZE;
 
 export type ToWorker =
   | { type: 'reset'; epoch: number; track: Track; population: number; seed: number }

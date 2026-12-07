@@ -84,8 +84,10 @@ export interface Snapshot {
   x: Float32Array;
   y: Float32Array;
   angle: Float32Array;
-  /** 1 while driving, decays to 0 over about half a second after a crash. */
+  /** 1 while driving or finished; decays to 0 after a crash (0.5 s) or a stall (1.2 s). */
   fade: Float32Array;
+  /** Why each car is out: 0 driving, 1 crashed into a wall, 2 stalled (stopped making progress), 3 finished. */
+  reason: Uint8Array | Float32Array;
   /** Fastest finisher this generation once anyone has finished, else the driving car furthest along, or -1. */
   leader: number;
   /** Best lap ever on this track, seconds, including a car that finished this generation. 0 until a car completes a lap. */

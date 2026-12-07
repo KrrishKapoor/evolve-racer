@@ -23,6 +23,7 @@ export function mountSections(root: HTMLElement): void {
     sectionFrame(root, 'evolution', 'Evolution', 'Selection, crossover, mutation.', [
       'Every weight is a gene. After each generation the fittest drivers are kept, pairs of them are combined, and the offspring are slightly mutated.',
       'Repeat this a few dozen times and the population drives far better than any of its random ancestors.',
+      'A car that stops making progress is taken out too, the same as one that hits a wall. On the track it stays as a hollow outline where it stopped.',
     ]),
   );
   mountRacingLine(
