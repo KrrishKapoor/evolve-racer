@@ -10,7 +10,6 @@ let sim: Simulation | null = null;
 let epoch = 0;
 let speed: SimSpeed = 1;
 let running = false;
-let warmup = 0;
 
 function post(msg: FromWorker, transfer: Transferable[] = []): void {
   scope.postMessage(msg, transfer);
@@ -18,13 +17,12 @@ function post(msg: FromWorker, transfer: Transferable[] = []): void {
 
 function step(): void {
   const stats = sim!.step();
-  if (stats) {
-    if (warmup > 0) warmup--;
-    post({ type: 'gen', epoch, stats });
-  }
+  if (stats) post({ type: 'gen', epoch, stats });
 }
 
-const shouldFreeRun = () => sim !== null && speed !== 0 && (warmup > 0 || speed === 'max');
+// Only Max free-runs. Every other speed advances strictly per drawn frame, so a
+// reset or page load never fast-forwards generations behind (or in front of) the stage.
+const shouldFreeRun = () => sim !== null && speed === 'max';
 
 function freeRun(): void {
   if (!shouldFreeRun()) { running = false; return; }
@@ -38,7 +36,7 @@ function freeRun(): void {
 
 function frame(buf: Float32Array): void {
   if (!sim) return;
-  if (warmup === 0 && (speed === 1 || speed === 4)) for (let i = 0; i < speed; i++) step();
+  if (speed === 1 || speed === 4) for (let i = 0; i < speed; i++) step();
   const s = sim.snapshot();
   const n = s.count;
   if (buf.length < frameLength(n)) buf = new Float32Array(frameLength(n));
@@ -69,7 +67,6 @@ scope.onmessage = (e: MessageEvent<ToWorker>) => {
     case 'reset':
       epoch = m.epoch;
       sim = createSimulation(m.track, { population: m.population, seed: m.seed });
-      warmup = Number.isFinite(m.warmup) ? Math.max(0, Math.floor(m.warmup!)) : 0;
       break;
     case 'speed':
       speed = m.speed;

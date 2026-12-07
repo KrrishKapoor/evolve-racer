@@ -2,11 +2,11 @@ import { GENOME_SIZE, NEURON_COUNT, normalizePopulation, RAY_COUNT, type Generat
 import { frameLength, type FromWorker, type ToWorker } from './protocol';
 
 /**
- * Worker-backed simulation with recycled frame buffers. `warmup` (default 0)
- * runs that many initial generations in background slices and emits their stats.
- * Frames remain available during warmup; pause suspends it. Resets never repeat it.
+ * Worker-backed simulation with recycled frame buffers. Construction and every
+ * reset start at generation 1; nothing evolves ahead of the frames the page draws
+ * except in Max, which the reader chooses.
  */
-export function createSimClient(opts: { track: Track; population: number; seed: number; warmup?: number }): SimClient {
+export function createSimClient(opts: { track: Track; population: number; seed: number }): SimClient {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   const listeners = new Set<(s: GenerationStats) => void>();
   let track = opts.track;
@@ -19,10 +19,10 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
   let destroyed = false;
 
   const send = (m: ToWorker, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
-  const reset = (warmup = 0) => {
+  const reset = () => {
     epoch++;
     latest = null;
-    send({ type: 'reset', epoch, track, population, seed, warmup });
+    send({ type: 'reset', epoch, track, population, seed });
   };
 
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -55,7 +55,7 @@ export function createSimClient(opts: { track: Track; population: number; seed: 
     if (prev) spare = prev.x.buffer instanceof ArrayBuffer ? new Float32Array(prev.x.buffer) : null;
   };
 
-  reset(opts.warmup);
+  reset();
 
   return {
     get latest() { return latest; },
