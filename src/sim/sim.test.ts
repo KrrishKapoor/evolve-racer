@@ -111,14 +111,71 @@ test('a crashed inspected car reports zero speed and stays in place while fading
   throw new Error('expected a moving car to crash');
 });
 
-test.each([1, 7, 42])('early generations cull crawlers without waiting twenty seconds (seed %s)', (seed) => {
+test.each([1, 7, 42])('early non-lapping generations cull crawlers without waiting twenty seconds (seed %s)', (seed) => {
   const sim = createSimulation(track, { population: 1000, seed });
   let steps = 0, generation = 0;
   while (generation < 3) {
     steps++;
     const s = sim.step();
-    expect(steps * DT).toBeLessThan(10);
-    if (s) { generation++; steps = 0; }
+    if (s) {
+      // A generation that completes a full lap legitimately runs up to firstLap * 1.25;
+      // non-lapping early generations should cull crawlers well under 20s.
+      if (s.bestLap === 0) expect(steps * DT).toBeLessThan(15);
+      generation++;
+      steps = 0;
+    }
+  }
+});
+
+test('rolling pace check keeps cautious cornering drivers alive while still culling crawlers', () => {
+  const oval = PRESETS.find((p) => p.id === 'oval')!.track;
+  const runConstantThrottle = (bias: number, seconds: number) => {
+    const d = createDriver(oval, 1);
+    const g = new Float32Array(GENOME_SIZE);
+    g[GENOME_SIZE - 1] = bias; // output throttle = tanh(bias)
+    const c = d.cars;
+    c.x[0] = oval.startX; c.y[0] = oval.startY; c.angle[0] = oval.startAngle;
+    c.alive[0] = 1; c.fade[0] = 1;
+    const rays = new Float32Array(RAY_COUNT), act = new Float32Array(NEURON_COUNT);
+    let t = 0;
+    while (c.alive[0] && t < seconds) {
+      d.stepCar(0, g, 0, t, rays, act);
+      t += DT;
+    }
+    return { alive: c.alive[0] === 1, time: t, maxProgress: c.maxProgress[0] };
+  };
+
+  // Zero-throttle car stalls and is culled right after STALL_TIME (~2.5s).
+  const stalled = runConstantThrottle(0, 5);
+  expect(stalled.alive).toBe(false);
+  expect(stalled.time).toBeGreaterThanOrEqual(2.4);
+  expect(stalled.time).toBeLessThan(3);
+
+  // A cautious car accelerating gently (avg speed ~90 u/s < old 120 u/s MIN_PACE cutoff)
+  // survives past the old 1.5s PACE_GRACE cutoff until it reaches the corner wall naturally.
+  const cautious = runConstantThrottle(0.28, 3.2);
+  expect(cautious.time).toBeGreaterThan(2.5);
+  expect(cautious.maxProgress).toBeGreaterThan(200);
+});
+
+test('post-first-lap grace keeps the generation open until 1.25x firstLap for slower finishers', () => {
+  const oval = PRESETS.find((p) => p.id === 'oval')!.track;
+  const sim = createSimulation(oval, { population: 600, seed: 1 });
+  let firstLap = 0;
+  let elapsed = 0;
+  for (;;) {
+    const stats = sim.step();
+    elapsed += DT;
+    if (stats) {
+      if (stats.bestLap > 0) {
+        firstLap = stats.bestLap;
+        // Generation runs past the old 1.15x cutoff and stops by 1.25x + one step (unless all cars died earlier).
+        expect(elapsed).toBeGreaterThan(firstLap * 1.15);
+        expect(elapsed).toBeLessThanOrEqual(firstLap * 1.25 + DT * 2);
+        return;
+      }
+      elapsed = 0;
+    }
   }
 });
 

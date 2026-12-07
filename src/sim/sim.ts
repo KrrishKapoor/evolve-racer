@@ -16,12 +16,13 @@ const MAX_YAW = 4; // rad/s at low speed
 /** Lateral grip, units/s^2. Max yaw rate is GRIP / speed, so corners cap speed at sqrt(GRIP * radius). */
 export const GRIP = 600;
 
-const STALL_TIME = 2; // seconds without STALL_GAIN progress => dead
-const STALL_GAIN = 50;
-// Minimum pace: after PACE_GRACE seconds a car's average speed since the start must stay above
-// MIN_PACE * TOP_SPEED, so slow crawlers die instead of holding a generation open.
-const PACE_GRACE = 1.5;
-const MIN_PACE = 0.3;
+// Rolling progress check: a car must advance at least STALL_GAIN units within STALL_TIME seconds
+// (~15% of top speed over a rolling window). This culls stalled cars and slow crawlers while letting
+// cautious learners brake hard into tight corners or drawn hairpins without dying to a cumulative average.
+const STALL_TIME = 2.5;
+const STALL_GAIN = 150;
+// Post-first-lap grace multiplier: let slower clean finishers complete their lap and enter breeding.
+const LAP_GRACE = 1.25;
 // Trim generations with a handful of survivors, but give the best discovered
 // driver time to reach its previous frontier and explore beyond it.
 const FEW_FRACTION = 0.01;
@@ -187,8 +188,7 @@ export function createDriver(track: Track, count: number): Driver {
     }
     c.progress[i] = p;
     if (p > c.markProgress[i] + STALL_GAIN) { c.markProgress[i] = p; c.markTime[i] = now; }
-    if (d > limit2 || p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME ||
-      (now > PACE_GRACE && c.maxProgress[i] < MIN_PACE * TOP_SPEED * now)) c.alive[i] = 0;
+    if (d > limit2 || p < c.maxProgress[i] - BACKWARD || now - c.markTime[i] > STALL_TIME) c.alive[i] = 0;
   };
   return { cars, stepCar };
 }
@@ -348,7 +348,7 @@ export function createSimulation(track: Track, opts: SimOptions): Simulation {
     }
     time += DT;
     alive = count;
-    if (count === 0 || time >= timeCap || (firstLap > 0 && time > firstLap * 1.15)) return endGeneration();
+    if (count === 0 || time >= timeCap || (firstLap > 0 && time > firstLap * LAP_GRACE)) return endGeneration();
     if (firstLap === 0 && count < few) {
       if (endAt === 0) endAt = Math.max(time + FEW_GRACE, exploreUntil);
       // Keep extending the straggler cutoff while the leader is actively pushing past the frontier.
