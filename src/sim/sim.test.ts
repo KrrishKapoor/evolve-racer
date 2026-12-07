@@ -224,20 +224,22 @@ test('wall collision on finish-crossing step marks car crashed without awarding 
   g[GENOME_SIZE - 1] = 5; // full throttle
   const c = d.cars;
   const lastSeg = oval.n - 1;
-  // Place car just before start/finish, near the outer wall, angled outward so it hits the wall on this step.
-  const nx = -(oval.cy[0] - oval.cy[lastSeg]);
-  const ny = oval.cx[0] - oval.cx[lastSeg];
-  const nl = Math.hypot(nx, ny);
-  const ux = nx / nl, uy = ny / nl;
+  // Place car ~2 units before finish, near the outer wall, angled outward so it both crosses L
+  // and hits the wall in the same step (~6.67 units travel at TOP_SPEED).
+  const dx = oval.cx[0] - oval.cx[lastSeg], dy = oval.cy[0] - oval.cy[lastSeg];
+  const segLen = Math.hypot(dx, dy);
+  const tx = dx / segLen, ty = dy / segLen;
+  const ux = -ty, uy = tx;
   const limit = oval.halfWidth - CAR_WIDTH / 2;
-  c.x[0] = oval.cx[lastSeg] + ux * (limit - 0.5);
-  c.y[0] = oval.cy[lastSeg] + uy * (limit - 0.5);
-  c.angle[0] = Math.atan2(oval.cy[0] - oval.cy[lastSeg], oval.cx[0] - oval.cx[lastSeg]) + 0.7;
+  c.x[0] = oval.cx[0] - tx * 2 + ux * (limit - 0.5);
+  c.y[0] = oval.cy[0] - ty * 2 + uy * (limit - 0.5);
+  c.angle[0] = Math.atan2(dy, dx) + 0.35;
   c.speed[0] = TOP_SPEED;
   c.alive[0] = 1; c.fade[0] = 1; c.seg[0] = lastSeg; c.lap[0] = 0;
-  c.progress[0] = oval.cum[lastSeg]; c.maxProgress[0] = oval.cum[lastSeg];
+  c.progress[0] = oval.length - 2; c.maxProgress[0] = oval.length - 2;
   const rays = new Float32Array(RAY_COUNT), act = new Float32Array(NEURON_COUNT);
   d.stepCar(0, g, 0, 5, rays, act);
+  expect(c.progress[0]).toBeGreaterThanOrEqual(oval.length);
   expect(c.alive[0]).toBe(0);
   expect(c.deadReason[0]).toBe(1);
   expect(c.lapTime[0]).toBe(0);

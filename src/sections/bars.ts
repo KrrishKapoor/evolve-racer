@@ -45,7 +45,9 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
   if (onDrag) {
     root.classList.add('is-draggable', 'xs-touch');
     let keyVal = 0.5;
+    let pointerHeld = false;
     const release = () => {
+      pointerHeld = false;
       const i = bars.dragging;
       if (i < 0) return;
       cols[i].classList.remove('is-active');
@@ -92,6 +94,7 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
       const i = cols.indexOf(col as HTMLElement);
       if (i < 0) return;
       capture(root, e.pointerId);
+      pointerHeld = true;
       if (bars.dragging >= 0 && bars.dragging !== i) cols[bars.dragging].classList.remove('is-active');
       (bars as { dragging: number }).dragging = i;
       cols[i].classList.add('is-active');
@@ -99,7 +102,7 @@ export function createBars(labels: string[], caption: string, onDrag?: (i: numbe
     });
     root.addEventListener('pointermove', (e) => {
       const i = bars.dragging;
-      if (i >= 0) onDrag(i, valueAt(i, e.clientY));
+      if (pointerHeld && i >= 0) onDrag(i, valueAt(i, e.clientY));
     });
     root.addEventListener('pointerup', release);
     root.addEventListener('pointercancel', release);

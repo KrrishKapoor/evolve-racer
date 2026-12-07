@@ -86,9 +86,13 @@
   border: 1px solid var(--ink-3);
 }
 .nv-crashed .nv-net,
-.nv-crashed .nv-rays {
+.nv-crashed .nv-ray-bar,
+.nv-crashed .nv-ray-glyph {
   opacity: 0.55;
   transition: opacity var(--dur) var(--ease);
+}
+.nv-crashed .nv-ray .nv-val {
+  color: var(--ink-3);
 }
 
 .nv-speed {

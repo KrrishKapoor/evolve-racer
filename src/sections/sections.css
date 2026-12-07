@@ -271,7 +271,8 @@
 .xs-canvas--line { max-height: 80svh; }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .xs-demo { gap: 0.75rem; }
-  .xs-canvas--line { max-height: 185px; }
-  .xs-canvas--trace { height: 96px; }
+  .xs-demo { gap: 0.5rem; }
+  .xs-canvas--line { max-height: 155px; }
+  .xs-canvas--trace { height: 80px; }
+  .xs-legend { font-size: var(--t-micro); gap: 0.375rem; }
 }

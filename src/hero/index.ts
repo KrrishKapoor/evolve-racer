@@ -239,6 +239,7 @@ export function mountHero(root: HTMLElement): void {
   readPalette();
 
   // Inspect
+  let pendingReveal = false;
   function openInspect(index: number, snap: Snapshot): void {
     const wasHidden = inspectorEl.hidden;
     inspected = index;
@@ -251,14 +252,12 @@ export function mountHero(root: HTMLElement): void {
     client.inspect(index);
     inspectorEl.hidden = false;
     setInset();
-    if (wasHidden && !wide.matches) {
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      requestAnimationFrame(() => inspectorEl.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }));
-    }
+    if (wasHidden && !wide.matches) pendingReveal = true;
   }
 
   function clearInspect(restoreFocus = false): void {
     const hadFocus = inspectorEl.contains(document.activeElement);
+    pendingReveal = false;
     inspected = -1;
     client.inspect(-1);
     inspector.hide();
@@ -424,7 +423,14 @@ export function mountHero(root: HTMLElement): void {
       dbg.bestLap = snap.bestLap;
       dbg.alive = snap.alive;
       dbg.population = snap.count;
-      if (inspected >= 0 && snap.detail && snap.detail.index === inspected) inspector.update(snap.detail);
+      if (inspected >= 0 && snap.detail && snap.detail.index === inspected) {
+        inspector.update(snap.detail);
+        if (pendingReveal) {
+          pendingReveal = false;
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          requestAnimationFrame(() => inspectorEl.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }));
+        }
+      }
     }
     stepInset(now);
     draw(snap, now);

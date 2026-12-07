@@ -137,6 +137,7 @@ export function mountRacingLine(fig: HTMLElement): void {
     recs.length = 0;
     pick = -1;
     scrub = -1;
+    syncScrubAria();
     range.max = '0';
     dirty = true;
   });
