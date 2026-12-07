@@ -6,7 +6,10 @@ import { mountSections } from './sections';
 function setupTheme(): void {
   const btn = document.getElementById('theme-toggle')!;
   const dark = matchMedia('(prefers-color-scheme: dark)');
-  const isDark = () => (document.documentElement.dataset.theme ?? (dark.matches ? 'dark' : 'light')) === 'dark';
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t === 'dark' || (t !== 'light' && dark.matches);
+  };
   const sync = () => btn.setAttribute('aria-pressed', String(isDark()));
   btn.addEventListener('click', () => {
     const next = isDark() ? 'light' : 'dark';
