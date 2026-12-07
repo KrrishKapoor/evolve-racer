@@ -1,4 +1,4 @@
-# Evolve Racer: build plan
+# Neuroevolution Racer: build plan
 
 Shared brief for everyone building v1. Read all of it before writing code.
 
