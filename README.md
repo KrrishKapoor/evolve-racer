@@ -1,10 +1,24 @@
 # Neuroevolution Racer
 
-![Evolve Racer demo: a thousand cars crash early, learn a clean racing line over generations, then a car is clicked and the network inspector opens](docs/demo.webp)
+<p align="center">
+  <img alt="neuroevolve: tiny, seeded neuroevolution for TypeScript" src="docs/banner.png" width="100%">
+</p>
 
-Draw a track. Watch cars learn to drive it.
+<p align="center">
+  <a href="https://github.com/KrrishKapoor/evolve-racer/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/KrrishKapoor/evolve-racer/ci.yml?branch=main&label=ci"></a>
+  <a href="https://www.npmjs.com/package/neuroevolve"><img alt="npm" src="https://img.shields.io/npm/v/neuroevolve?label=npm&color=blue"></a>
+  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <img alt="node >=18" src="https://img.shields.io/badge/node-%3E%3D18-brightgreen">
+  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen">
+  <img alt="about 2.6 kB gzipped" src="https://img.shields.io/badge/gzipped-2.6%20kB-ff4d1a">
+  <img alt="TypeScript types included" src="https://img.shields.io/badge/types-TypeScript-3178c6">
+</p>
+
+Draw a track. Watch cars learn to drive it. Built on [`neuroevolve`](packages/neuroevolve), the tiny neuroevolution engine in this repo.
 
 A browser-only interactive article about neuroevolution. Seven wall sensors and speed feed a tiny neural network; selection, crossover and mutation evolve its steering and throttle. There is no backend, training service or saved user data.
+
+![Evolve Racer demo: a thousand cars crash early, learn a clean racing line over generations, then a car is clicked and the network inspector opens](docs/demo.webp)
 
 ## Run locally
 
