@@ -63,3 +63,13 @@ test('array fitness, NaN handling, sigma schedule and argument checks', () => {
   expect(() => pop.think(-1, [0, 0])).toThrow(RangeError);
   expect(pop.think(0, [1, 1])).toBe(pop.think(1, [0, 0])); // reused output buffer
 });
+
+test('rejects inputs that would fail silently', () => {
+  const pop = createPopulation({ layers: [3, 2], size: 4, seed: 1 });
+  expect(() => pop.think(0, [1, 2])).toThrow(RangeError); // too few inputs would give NaN outputs
+  expect(() => pop.think(1.5, [1, 2, 3])).toThrow(RangeError);
+  expect(() => pop.genome(0.5)).toThrow(RangeError);
+  expect(() => pop.evolve([1, 2, 3])).toThrow(RangeError); // one score short
+  expect(pop.think(0, [1, 2, 3, 4]).length).toBe(2); // extra inputs are ignored
+  expect(() => createPopulation({ layers: [2, 1], size: 4, activation: 'toString' as never })).toThrow();
+});

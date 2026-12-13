@@ -99,15 +99,21 @@ export function createPopulation(options: PopulationOptions): Population {
     rng,
     activations,
     genome(i) {
-      if (!(i >= 0 && i < size)) throw new RangeError(`neuroevolve: genome index ${i} out of range`);
+      if (!(Number.isInteger(i) && i >= 0 && i < size)) throw new RangeError(`neuroevolve: genome index ${i} out of range`);
       return genomes.subarray(i * G, (i + 1) * G);
     },
     think(i, inputs) {
-      if (!(i >= 0 && i < size)) throw new RangeError(`neuroevolve: genome index ${i} out of range`);
+      if (!(Number.isInteger(i) && i >= 0 && i < size)) throw new RangeError(`neuroevolve: genome index ${i} out of range`);
+      if (inputs.length < net.inputCount) {
+        throw new RangeError(`neuroevolve: think() got ${inputs.length} inputs, the network expects ${net.inputCount}`);
+      }
       net.forward(genomes, inputs, activations, i * G);
       return outputs;
     },
     evolve(input) {
+      if (typeof input !== 'function' && input.length < size) {
+        throw new RangeError(`neuroevolve: evolve() got ${input.length} fitness scores for ${size} genomes`);
+      }
       let sum = 0;
       for (let i = 0; i < size; i++) {
         const f = typeof input === 'function' ? input(i, pop) : input[i];

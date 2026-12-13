@@ -68,7 +68,8 @@ export function createNetwork(layers: readonly number[], options: NetworkOptions
   const sizes = Object.freeze(layers.slice());
   const activation = options.activation ?? 'tanh';
   const outputActivation = options.outputActivation ?? activation;
-  if (!(activation in ACT_IDS) || !(outputActivation in ACT_IDS)) throw new Error('neuroevolve: unknown activation');
+  const known = (a: string) => Object.prototype.hasOwnProperty.call(ACT_IDS, a);
+  if (!known(activation) || !known(outputActivation)) throw new Error('neuroevolve: unknown activation');
   const hidId = ACT_IDS[activation];
   const outId = ACT_IDS[outputActivation];
 
