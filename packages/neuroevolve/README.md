@@ -20,6 +20,8 @@ npm install neuroevolve
 
 ESM only, with TypeScript types included. Works in browsers, Web Workers and Node 18+. The inspector needs a browser.
 
+Try it: `npx neuroevolve demo` trains 80 networks to balance a cart-pole live in your terminal, in about five seconds.
+
 ## Quickstart (60 seconds)
 
 Evolve a network that solves XOR:
