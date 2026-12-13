@@ -4,14 +4,15 @@
   <img alt="neuroevolve: tiny, seeded neuroevolution for TypeScript" src="docs/banner.png" width="100%">
 </p>
 
+<!-- npm badge is static until neuroevolve is published. After publishing, swap its src for https://img.shields.io/npm/v/neuroevolve?style=flat -->
 <p align="center">
-  <a href="https://github.com/KrrishKapoor/evolve-racer/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/KrrishKapoor/evolve-racer/ci.yml?branch=main&label=ci"></a>
-  <a href="https://www.npmjs.com/package/neuroevolve"><img alt="npm" src="https://img.shields.io/npm/v/neuroevolve?label=npm&color=blue"></a>
-  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
-  <img alt="node >=18" src="https://img.shields.io/badge/node-%3E%3D18-brightgreen">
-  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen">
-  <img alt="about 2.6 kB gzipped" src="https://img.shields.io/badge/gzipped-2.6%20kB-ff4d1a">
-  <img alt="TypeScript types included" src="https://img.shields.io/badge/types-TypeScript-3178c6">
+  <a href="https://github.com/KrrishKapoor/evolve-racer/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/KrrishKapoor/evolve-racer/ci.yml?branch=main&label=ci&style=flat"></a>
+  <a href="https://www.npmjs.com/package/neuroevolve"><img alt="npm v0.1.0" src="https://img.shields.io/badge/npm-v0.1.0-blue?style=flat"></a>
+  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
+  <img alt="node 18+" src="https://img.shields.io/badge/node-18%2B-brightgreen?style=flat">
+  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen?style=flat">
+  <img alt="about 2.6 kB gzipped" src="https://img.shields.io/badge/gzipped-2.6%20kB-ff4d1a?style=flat">
+  <img alt="TypeScript types" src="https://img.shields.io/badge/types-TypeScript-3178c6?style=flat">
 </p>
 
 Draw a track. Watch cars learn to drive it. Built on [`neuroevolve`](packages/neuroevolve), the tiny neuroevolution engine in this repo.
