@@ -20,7 +20,7 @@ npm install neuroevolve
 
 ESM only, with TypeScript types included. Works in browsers, Web Workers and Node 18+. The inspector needs a browser.
 
-Try it: `npx neuroevolve demo` shows 100 cars learning to drive a track, live in your terminal, in about 25 seconds. `npx neuroevolve demo cartpole` is a 5-second version.
+Try it: `npx neuroevolve demo` trains 80 networks to balance a cart-pole live in your terminal, in about five seconds.
 
 ## Quickstart (60 seconds)
 

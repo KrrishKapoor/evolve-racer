@@ -1,4 +1,4 @@
-// Small terminal helpers shared by the demos. No dependencies.
+// Small terminal helpers for the demo. No dependencies.
 
 export const SPARK = '▁▂▃▄▅▆▇█';
 
@@ -14,10 +14,7 @@ export function pad(v, n) {
 /** ANSI styles, or plain text when `on` is false. */
 export function palette(on) {
   const wrap = (code) => (s) => (on ? `\x1b[${code}m${s}\x1b[0m` : String(s));
-  return {
-    bold: wrap(1), dim: wrap(2), red: wrap(31), green: wrap(32), yellow: wrap(33),
-    blue: wrap(34), magenta: wrap(35), cyan: wrap(36), gray: wrap(90),
-  };
+  return { bold: wrap(1), dim: wrap(2), green: wrap(32), yellow: wrap(33), cyan: wrap(36) };
 }
 
 /** Redraws a block of lines in place: moves up over the previous frame and overwrites it. */

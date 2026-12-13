@@ -1,4 +1,4 @@
-// `npx neuroevolve demo cartpole`: evolve cart-pole drivers live in the terminal.
+// `npx neuroevolve demo`: evolve cart-pole drivers live in the terminal.
 // Takes the engine as an argument so tests can run it against src/ without a build.
 import { createCartPole, observe, step, MAX_STEPS, TRACK } from './cartpole.js';
 import { createScreen, pad, palette, sleep, spark as sparkline, tick, usageHint } from './term.js';
