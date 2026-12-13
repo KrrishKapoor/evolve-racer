@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>neuroevolve: cart-pole</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+      main { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+      #world { width: 520px; max-width: 100%; height: 260px; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 8px; }
+      #panel { width: 340px; height: 420px; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 8px; }
+      #panel .ne-inspector { height: 100%; }
+      #stats { font-variant-numeric: tabular-nums; margin: 12px 0 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Cart-pole, evolved</h1>
+    <p>80 tiny networks (4 &rarr; 6 &rarr; 1) learn to balance the pole and park under the orange target. The best one so far drives below; the panel shows its weights and neurons live.</p>
+    <main>
+      <div>
+        <canvas id="world"></canvas>
+        <p id="stats">Generation 1</p>
+      </div>
+      <div id="panel"></div>
+    </main>
+    <script type="module">
+      // Serve this folder's package root (e.g. `npx serve .` in packages/neuroevolve) after `npm run build`.
+      // In your own project: import { createPopulation } from 'neuroevolve'; and 'neuroevolve/inspector'.
+      import { createPopulation, createRng } from '../../dist/index.js';
+      import { createInspector } from '../../dist/inspector/index.js';
+      import { createCartPole, observe, step, MAX_STEPS, TRACK } from './env.js';
+
+      const pop = createPopulation({ layers: [4, 6, 1], size: 80, seed: 7 });
+      const obs = new Float32Array(4);
+      const inspector = createInspector(document.getElementById('panel'), {
+        layers: [4, 6, 1],
+        title: 'Champion from gen',
+        inputLabels: ['DX', 'VEL', 'ANG', 'SPIN'],
+        outputLabels: [(v) => (v < 0 ? 'PUSH LEFT' : 'PUSH RIGHT')],
+      });
+
+      function fitness(i) {
+        let total = 0;
+        for (let t = 0; t < 4; t++) {
+          const s = createCartPole(pop.rng);
+          while (!s.done) step(s, pop.think(i, observe(s, obs))[0]);
+          total += s.score;
+        }
+        return total / 4;
+      }
+
+      // The champion plays with its own activations buffer, so training never overwrites what the panel shows.
+      const net = pop.network;
+      const act = new Float32Array(net.neuronCount);
+      let champ = null;
+      let episode = null;
+      let rngSeed = 1;
+      const stats = document.getElementById('stats');
+
+      function train() {
+        const s = pop.evolve(fitness);
+        champ = pop.best();
+        stats.textContent = `Generation ${s.generation}: best ${s.best.toFixed(0)} / ${MAX_STEPS}, mean ${s.mean.toFixed(0)}`;
+      }
+
+      const canvas = document.getElementById('world');
+      const ctx = canvas.getContext('2d');
+      function draw(s) {
+        const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const ink = getComputedStyle(canvas).color;
+        const sx = (x) => w / 2 + (x / TRACK) * (w / 2 - 30), ground = h - 50;
+        ctx.strokeStyle = ink; ctx.globalAlpha = 0.25;
+        ctx.beginPath(); ctx.moveTo(20, ground); ctx.lineTo(w - 20, ground); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ff4d1a';
+        ctx.beginPath(); ctx.arc(sx(s.target), ground + 14, 5, 0, Math.PI * 2); ctx.fill();
+        const cx = sx(s.x);
+        ctx.fillStyle = ink; ctx.fillRect(cx - 24, ground - 14, 48, 14);
+        ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx, ground - 14); ctx.lineTo(cx + Math.sin(s.a) * 120, ground - 14 - Math.cos(s.a) * 120); ctx.stroke();
+      }
+
+      train();
+      function frame() {
+        if (!episode || episode.done) {
+          train(); // one generation per episode shown
+          episode = createCartPole(createRng(rngSeed++));
+        }
+        net.forward(champ.genome, observe(episode, obs), act);
+        step(episode, act[net.outputOffset]);
+        inspector.update({ genome: champ.genome, activations: act, label: champ.generation, status: `score ${episode.score.toFixed(0)}` });
+        draw(episode);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

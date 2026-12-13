@@ -1,5 +1,8 @@
-import { NET_LAYERS, GENOME_SIZE } from './types';
-import { gaussian } from './rng';
+import { crossover as crossoverNet, mutate as mutateGenes } from 'neuroevolve';
+import { GENOME_SIZE } from './types';
+import { NET } from './nn';
+
+export { tournament } from 'neuroevolve';
 
 export const TOURNAMENT_K = 4;
 export const MUTATION_RATE = 0.1;
@@ -40,21 +43,7 @@ export function crossover(
   outOff: number,
   rng: () => number,
 ): void {
-  let g = 0;
-  for (let l = 1; l < NET_LAYERS.length; l++) {
-    const nIn = NET_LAYERS[l - 1];
-    const nOut = NET_LAYERS[l];
-    const biasBase = g + nOut * nIn;
-    for (let o = 0; o < nOut; o++) {
-      const fromA = rng() < 0.5;
-      const src = fromA ? a : b;
-      const so = fromA ? aOff : bOff;
-      const row = g + o * nIn;
-      for (let i = 0; i < nIn; i++) out[outOff + row + i] = src[so + row + i];
-      out[outOff + biasBase + o] = src[so + biasBase + o];
-    }
-    g = biasBase + nOut;
-  }
+  crossoverNet(NET, a, aOff, b, bOff, out, outOff, rng);
 }
 
 /** Adds N(0, sigma) to each gene with probability rate. */
@@ -65,17 +54,5 @@ export function mutate(
   rate: number,
   sigma: number,
 ): void {
-  for (let i = 0; i < GENOME_SIZE; i++) {
-    if (rng() < rate) genome[offset + i] += gaussian(rng) * sigma;
-  }
-}
-
-/** Index of the fittest of k uniformly drawn entries among the first count. */
-export function tournament(fitness: Float32Array, count: number, k: number, rng: () => number): number {
-  let best = (rng() * count) | 0;
-  for (let j = 1; j < k; j++) {
-    const c = (rng() * count) | 0;
-    if (fitness[c] > fitness[best]) best = c;
-  }
-  return best;
+  mutateGenes(genome, offset, GENOME_SIZE, rng, rate, sigma);
 }

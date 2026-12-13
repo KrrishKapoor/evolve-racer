@@ -39,6 +39,16 @@ Each genome contains 140 weights and biases in an 8 → 8 → 6 → 2 network wi
 
 The hero pauses when off screen or the tab is hidden. Section demos animate only while visible and paint a still frame before first use. Decorative transitions respect reduced motion; the simulations remain interactive.
 
+## The engine is a package: `neuroevolve`
+
+The network, genetic operators, seeded RNG, ray sensors and the car inspector's network diagram live in [`packages/neuroevolve`](packages/neuroevolve), a small MIT-licensed library with no dependencies. This app is built on it. To use it in your own project:
+
+```sh
+npm install neuroevolve
+```
+
+See the [package README](packages/neuroevolve/README.md) for a 60-second quickstart, the inspector, and a cart-pole example.
+
 ## Checks
 
 ```sh
@@ -47,7 +57,7 @@ npm run build
 BENCH=1 SEED=7 GENS=18 POP=1000 npx vitest run src/sim/dev/bench.test.ts
 ```
 
-Unit and integration tests cover track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
+Unit and integration tests cover the neuroevolve package (network, operators, population, sensors, inspector), track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
 
 ## Prototype limits
 

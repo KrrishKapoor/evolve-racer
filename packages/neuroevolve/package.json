@@ -1,0 +1,58 @@
+{
+  "name": "neuroevolve",
+  "version": "0.1.0",
+  "description": "Tiny, seeded neuroevolution for TypeScript: evolve small neural networks with selection, crossover and mutation, plus a live network inspector you can drop into any page.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Krrish Kapoor",
+  "homepage": "https://evolve-racer.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KrrishKapoor/evolve-racer.git",
+    "directory": "packages/neuroevolve"
+  },
+  "bugs": "https://github.com/KrrishKapoor/evolve-racer/issues",
+  "keywords": [
+    "neuroevolution",
+    "genetic-algorithm",
+    "neural-network",
+    "evolution",
+    "machine-learning",
+    "reinforcement-learning",
+    "canvas",
+    "visualization",
+    "typescript"
+  ],
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./inspector": {
+      "types": "./dist/inspector/index.d.ts",
+      "import": "./dist/inspector/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

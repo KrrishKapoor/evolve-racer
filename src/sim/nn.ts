@@ -1,7 +1,9 @@
-import { NET_LAYERS, GENOME_SIZE } from './types';
-import { gaussian } from './rng';
+import { createNetwork } from 'neuroevolve';
+import { NET_LAYERS, GENOME_SIZE, NEURON_COUNT } from './types';
 
-const L = NET_LAYERS.length;
+/** The racer's network: 8 -> 8 -> 6 -> 2, tanh throughout. Built on the neuroevolve package. */
+export const NET = createNetwork(NET_LAYERS);
+if (NET.genomeSize !== GENOME_SIZE || NET.neuronCount !== NEURON_COUNT) throw new Error('genome layout mismatch');
 
 /** Runs the net. activations gets inputs, hidden layers and outputs concatenated. */
 export function forward(
@@ -10,36 +12,10 @@ export function forward(
   inputs: Float32Array,
   activations: Float32Array,
 ): void {
-  const n0 = NET_LAYERS[0];
-  for (let i = 0; i < n0; i++) activations[i] = inputs[i];
-  let g = offset;
-  let inBase = 0;
-  let outBase = n0;
-  for (let l = 1; l < L; l++) {
-    const nIn = NET_LAYERS[l - 1];
-    const nOut = NET_LAYERS[l];
-    const biasBase = g + nOut * nIn;
-    for (let o = 0; o < nOut; o++) {
-      let sum = genome[biasBase + o];
-      const row = g + o * nIn;
-      for (let i = 0; i < nIn; i++) sum += genome[row + i] * activations[inBase + i];
-      activations[outBase + o] = Math.tanh(sum);
-    }
-    g = biasBase + nOut;
-    inBase = outBase;
-    outBase += nOut;
-  }
+  NET.forward(genome, inputs, activations, offset);
 }
 
 /** Gaussian init scaled by fan-in; small biases. */
 export function randomGenome(rng: () => number, out: Float32Array, offset: number): void {
-  let g = offset;
-  for (let l = 1; l < L; l++) {
-    const nIn = NET_LAYERS[l - 1];
-    const nOut = NET_LAYERS[l];
-    const s = 1.6 / Math.sqrt(nIn);
-    for (let k = 0; k < nOut * nIn; k++) out[g++] = gaussian(rng) * s;
-    for (let k = 0; k < nOut; k++) out[g++] = gaussian(rng) * 0.3;
-  }
-  if (g - offset !== GENOME_SIZE) throw new Error('genome layout mismatch');
+  NET.randomGenome(rng, out, offset);
 }
