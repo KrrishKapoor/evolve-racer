@@ -1,5 +1,7 @@
 # Neuroevolution Racer
 
+![Evolve Racer demo: a thousand cars crash early, learn a clean racing line over generations, then a car is clicked and the network inspector opens](docs/demo.webp)
+
 Draw a track. Watch cars learn to drive it.
 
 A browser-only interactive article about neuroevolution. Seven wall sensors and speed feed a tiny neural network; selection, crossover and mutation evolve its steering and throttle. There is no backend, training service or saved user data.

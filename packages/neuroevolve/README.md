@@ -1,5 +1,7 @@
 # neuroevolve
 
+![Evolve Racer demo: a thousand cars crash early, learn a clean racing line over generations, then a car is clicked and the network inspector opens](https://raw.githubusercontent.com/KrrishKapoor/evolve-racer/main/docs/demo.webp)
+
 Tiny, seeded neuroevolution for TypeScript and JavaScript. Evolve small neural networks with selection, crossover and mutation, then watch what they are thinking with a live network inspector you can drop into any page.
 
 - **Small:** zero dependencies. The engine is about 2.6 kB gzipped, the inspector about 4.5 kB, and the inspector is a separate entry point so you only pay for it if you import it.
