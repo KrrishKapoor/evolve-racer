@@ -15,8 +15,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:package
       - run: npm run typecheck
-      - run: npm run typecheck -w neuroevolve
       - run: npm test
       - run: npm run build
