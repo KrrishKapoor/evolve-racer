@@ -47,7 +47,7 @@ The hero pauses when off screen or the tab is hidden. Section demos animate only
 
 The network, genetic operators, seeded RNG, ray sensors and the car inspector's network diagram come from [neuroevolve](https://github.com/KrrishKapoor/neuroevolve), a small MIT-licensed library with no dependencies. Its home, issues and docs are in that repo.
 
-Until neuroevolve is published to npm, this repo builds against a copy in [`packages/neuroevolve`](packages/neuroevolve). After it is published, that copy goes away and the app installs `neuroevolve` from npm.
+The app installs it from npm as [`neuroevolve`](https://www.npmjs.com/package/neuroevolve).
 
 ## Checks
 
@@ -57,7 +57,7 @@ npm run build
 BENCH=1 SEED=7 GENS=18 POP=1000 npx vitest run src/sim/dev/bench.test.ts
 ```
 
-Unit and integration tests cover the local neuroevolve copy, track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
+Unit and integration tests cover track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
 
 ## Prototype limits
 

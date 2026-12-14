@@ -3,19 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "build:package": "npm run build -w neuroevolve"
+    "test": "vitest run"
   },
   "dependencies": {
-    "neuroevolve": "0.1.0"
+    "neuroevolve": "^0.1.0"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",
