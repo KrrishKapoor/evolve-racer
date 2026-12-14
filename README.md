@@ -1,21 +1,8 @@
-# Neuroevolution Racer
+# Evolve Racer
 
-<p align="center">
-  <img alt="neuroevolve: tiny, seeded neuroevolution for TypeScript" src="docs/banner.png" width="100%">
-</p>
+Draw a track. Watch a thousand cars learn to drive it.
 
-<!-- npm badge is static until neuroevolve is published. After publishing, swap its src for https://img.shields.io/npm/v/neuroevolve?style=flat -->
-<p align="center">
-  <a href="https://github.com/KrrishKapoor/evolve-racer/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/KrrishKapoor/evolve-racer/ci.yml?branch=main&label=ci&style=flat"></a>
-  <a href="https://www.npmjs.com/package/neuroevolve"><img alt="npm v0.1.0" src="https://img.shields.io/badge/npm-v0.1.0-blue?style=flat"></a>
-  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
-  <img alt="node 18+" src="https://img.shields.io/badge/node-18%2B-brightgreen?style=flat">
-  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen?style=flat">
-  <img alt="about 2.6 kB gzipped" src="https://img.shields.io/badge/gzipped-2.6%20kB-ff4d1a?style=flat">
-  <img alt="TypeScript types" src="https://img.shields.io/badge/types-TypeScript-3178c6?style=flat">
-</p>
-
-Draw a track. Watch cars learn to drive it. Built on [`neuroevolve`](packages/neuroevolve), the tiny neuroevolution engine in this repo.
+The engine behind it is [neuroevolve](https://github.com/KrrishKapoor/neuroevolve), a tiny, seeded neuroevolution library for TypeScript that lives in its own repo.
 
 A browser-only interactive article about neuroevolution. Seven wall sensors and speed feed a tiny neural network; selection, crossover and mutation evolve its steering and throttle. There is no backend, training service or saved user data.
 
@@ -56,15 +43,11 @@ Each genome contains 140 weights and biases in an 8 → 8 → 6 → 2 network wi
 
 The hero pauses when off screen or the tab is hidden. Section demos animate only while visible and paint a still frame before first use. Decorative transitions respect reduced motion; the simulations remain interactive.
 
-## The engine is a package: `neuroevolve`
+## The engine: `neuroevolve`
 
-The network, genetic operators, seeded RNG, ray sensors and the car inspector's network diagram live in [`packages/neuroevolve`](packages/neuroevolve), a small MIT-licensed library with no dependencies. This app is built on it. To use it in your own project:
+The network, genetic operators, seeded RNG, ray sensors and the car inspector's network diagram come from [neuroevolve](https://github.com/KrrishKapoor/neuroevolve), a small MIT-licensed library with no dependencies. Its home, issues and docs are in that repo.
 
-```sh
-npm install neuroevolve
-```
-
-See the [package README](packages/neuroevolve/README.md) for a 60-second quickstart, the inspector, and a cart-pole example.
+Until neuroevolve is published to npm, this repo builds against a copy in [`packages/neuroevolve`](packages/neuroevolve). After it is published, that copy goes away and the app installs `neuroevolve` from npm.
 
 ## Checks
 
@@ -74,7 +57,7 @@ npm run build
 BENCH=1 SEED=7 GENS=18 POP=1000 npx vitest run src/sim/dev/bench.test.ts
 ```
 
-Unit and integration tests cover the neuroevolve package (network, operators, population, sensors, inspector), track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
+Unit and integration tests cover the local neuroevolve copy, track geometry, ray casting, physics, network inference, genetic operators, worker protocol, deterministic evolution, frontier exploration, and lap improvement.
 
 ## Prototype limits
 

@@ -5,13 +5,12 @@
   "type": "module",
   "license": "MIT",
   "author": "Krrish Kapoor",
-  "homepage": "https://evolve-racer.pages.dev/",
+  "homepage": "https://github.com/KrrishKapoor/neuroevolve#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/KrrishKapoor/evolve-racer.git",
-    "directory": "packages/neuroevolve"
+    "url": "git+https://github.com/KrrishKapoor/neuroevolve.git"
   },
-  "bugs": "https://github.com/KrrishKapoor/evolve-racer/issues",
+  "bugs": "https://github.com/KrrishKapoor/neuroevolve/issues",
   "keywords": [
     "neuroevolution",
     "genetic-algorithm",
